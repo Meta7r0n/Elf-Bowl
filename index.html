@@ -1,0 +1,3316 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover" />
+  <title>Elf Bowling - North Pole Classic</title>
+  <style>
+    * {
+      box-sizing: border-box;
+      -webkit-tap-highlight-color: transparent;
+      user-select: none;
+      -webkit-user-select: none;
+    }
+    html, body {
+      margin: 0;
+      padding: 0;
+      width: 100vw;
+      height: 100dvh;
+      overflow: hidden;
+      background: #071326;
+      font-family: 'Trebuchet MS', 'Arial Rounded MT Bold', system-ui, -apple-system, sans-serif;
+      touch-action: none;
+    }
+    #gameCanvas {
+      display: block;
+      width: 100vw;
+      height: 100dvh;
+      touch-action: none;
+    }
+
+    /* Compact Floating Menu Button & Drawer */
+    #menuBtn {
+      position: fixed;
+      top: max(8px, env(safe-area-inset-top));
+      right: max(8px, env(safe-area-inset-right));
+      z-index: 25;
+      padding: 7px 12px;
+      border-radius: 999px;
+      border: 2px solid #fde047;
+      background: rgba(15, 23, 42, 0.86);
+      color: #fef08a;
+      font-weight: 900;
+      font-size: 12px;
+      letter-spacing: 0.5px;
+      box-shadow: 0 4px 12px rgba(0, 0, 0, 0.45);
+      cursor: pointer;
+    }
+    #menuBtn:active { transform: scale(0.95); }
+
+    #menuDrawer {
+      position: fixed;
+      top: calc(max(8px, env(safe-area-inset-top)) + 40px);
+      right: max(8px, env(safe-area-inset-right));
+      z-index: 26;
+      display: none;
+      flex-direction: column;
+      gap: 7px;
+      padding: 10px;
+      width: 210px;
+      border-radius: 14px;
+      background: rgba(15, 23, 42, 0.95);
+      border: 2px solid #facc15;
+      box-shadow: 0 14px 32px rgba(0, 0, 0, 0.65);
+    }
+    #menuDrawer.open { display: flex; }
+    .drawer-btn {
+      border: 1.5px solid rgba(255, 255, 255, 0.2);
+      border-radius: 10px;
+      padding: 9px 11px;
+      font-size: 12px;
+      font-weight: 800;
+      color: #f8fafc;
+      background: #1e293b;
+      text-align: left;
+      cursor: pointer;
+    }
+    .drawer-btn:active { transform: scale(0.97); }
+    .drawer-btn.gold { background: #b45309; border-color: #fde047; }
+    .drawer-btn.blue { background: #1d4ed8; border-color: #93c5fd; }
+    .drawer-btn.green { background: #15803d; border-color: #86efac; }
+    .drawer-btn.red { background: #991b1b; border-color: #fca5a5; }
+
+    /* Translucent Floating Bottom Controls */
+    #bottomBar {
+      position: fixed;
+      left: 50%;
+      bottom: max(8px, env(safe-area-inset-bottom));
+      transform: translateX(-50%);
+      z-index: 20;
+      width: min(96vw, 460px);
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      gap: 6px;
+      pointer-events: none;
+    }
+    #stepPill {
+      padding: 4px 12px;
+      border-radius: 999px;
+      background: rgba(15, 23, 42, 0.78);
+      border: 1px solid rgba(250, 204, 21, 0.55);
+      color: #fef08a;
+      font-size: 11px;
+      font-weight: 900;
+      letter-spacing: 0.4px;
+      text-align: center;
+      white-space: nowrap;
+      max-width: 94vw;
+      overflow: hidden;
+      text-overflow: ellipsis;
+      pointer-events: none;
+    }
+    .ctrl-row {
+      width: 100%;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      gap: 8px;
+      pointer-events: auto;
+    }
+    .nudge-btn {
+      width: 58px;
+      height: 50px;
+      border-radius: 14px;
+      border: 2px solid #fde047;
+      background: rgba(15, 23, 42, 0.84);
+      color: #fde047;
+      font-size: 22px;
+      font-weight: 900;
+      box-shadow: 0 4px 12px rgba(0, 0, 0, 0.45);
+      cursor: pointer;
+    }
+    .nudge-btn:active { transform: scale(0.93); background: rgba(30, 41, 59, 0.96); }
+    #actionBtn {
+      flex: 1;
+      height: 50px;
+      border-radius: 14px;
+      border: 2.5px solid #fef08a;
+      background: linear-gradient(180deg, #facc15, #ca8a04);
+      color: #0f172a;
+      font-size: 16px;
+      font-weight: 900;
+      letter-spacing: 0.6px;
+      text-transform: uppercase;
+      box-shadow: 0 5px 16px rgba(0, 0, 0, 0.5);
+      cursor: pointer;
+    }
+    #actionBtn:active:not(:disabled) { transform: scale(0.97); }
+    #actionBtn:disabled {
+      opacity: 0.55;
+      filter: grayscale(0.5);
+      cursor: default;
+    }
+
+    /* Modals (Leaderboard & WAV Studio) */
+    .modal {
+      position: fixed;
+      inset: 0;
+      z-index: 50;
+      display: none;
+      align-items: center;
+      justify-content: center;
+      padding: 14px;
+      background: rgba(2, 6, 23, 0.82);
+      backdrop-filter: blur(5px);
+    }
+    .modal.open { display: flex; }
+    .modal-card {
+      width: min(94vw, 460px);
+      max-height: 88dvh;
+      overflow-y: auto;
+      padding: 16px;
+      border-radius: 18px;
+      background: #0f172a;
+      border: 2.5px solid #facc15;
+      color: #f8fafc;
+      box-shadow: 0 20px 50px rgba(0, 0, 0, 0.75);
+    }
+    .modal-head {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      margin-bottom: 10px;
+    }
+    .modal-head h2 {
+      margin: 0;
+      font-size: 18px;
+      color: #fde047;
+    }
+    .close-btn {
+      border: 1.5px solid #94a3b8;
+      border-radius: 8px;
+      padding: 5px 10px;
+      background: #1e293b;
+      color: #f8fafc;
+      font-weight: 800;
+      font-size: 12px;
+      cursor: pointer;
+    }
+    .lb-row {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      padding: 7px 10px;
+      margin-bottom: 5px;
+      border-radius: 10px;
+      background: rgba(30, 41, 59, 0.8);
+      font-size: 13px;
+      font-weight: 700;
+    }
+    .lb-row.me { border: 1.5px solid #fde047; background: rgba(180, 83, 9, 0.35); }
+    .lb-form {
+      display: flex;
+      gap: 8px;
+      margin-bottom: 12px;
+    }
+    .lb-form input {
+      flex: 1;
+      padding: 8px 10px;
+      border-radius: 10px;
+      border: 1.5px solid #64748b;
+      background: #1e293b;
+      color: #fff;
+      font-size: 14px;
+      font-weight: 700;
+    }
+
+    /* WAV Studio & Mixer */
+    .wav-slot {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 8px;
+      padding: 8px 10px;
+      margin-bottom: 7px;
+      border-radius: 10px;
+      background: rgba(30, 41, 59, 0.75);
+      border: 1px solid rgba(255, 255, 255, 0.12);
+    }
+    .wav-info { flex: 1; min-width: 0; }
+    .wav-title { font-size: 12px; font-weight: 800; color: #f8fafc; }
+    .wav-sub { font-size: 10px; color: #94a3b8; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+    .wav-actions { display: flex; gap: 5px; }
+    .wav-btn {
+      border: none;
+      border-radius: 8px;
+      padding: 6px 8px;
+      font-size: 11px;
+      font-weight: 800;
+      color: #fff;
+      background: #1d4ed8;
+      cursor: pointer;
+    }
+    .wav-btn.test { background: #15803d; }
+    .wav-btn.clear { background: #991b1b; }
+    .mixer-box {
+      display: flex;
+      flex-direction: column;
+      gap: 8px;
+      padding: 10px 12px;
+      margin-bottom: 12px;
+      border-radius: 12px;
+      background: rgba(15, 23, 42, 0.72);
+      border: 1.5px solid rgba(255, 213, 79, 0.45);
+    }
+    .mixer-row {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 10px;
+      font-size: 12px;
+      font-weight: 800;
+      color: #e2e8f0;
+    }
+    .mixer-row input[type="range"] {
+      flex: 1;
+      accent-color: #facc15;
+      cursor: pointer;
+    }
+    .mixer-val {
+      width: 36px;
+      text-align: right;
+      color: #fde047;
+      font-variant-numeric: tabular-nums;
+    }
+    .mixer-footer {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 8px;
+      padding-top: 6px;
+      border-top: 1px solid rgba(255, 255, 255, 0.12);
+    }
+
+    /* Splash Screen & Main Menu Overlay */
+    #splashOverlay {
+      position: fixed;
+      inset: 0;
+      z-index: 45;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      padding: 14px;
+      background: radial-gradient(circle at 50% 25%, rgba(25, 59, 107, 0.88), rgba(7, 15, 32, 0.96));
+      backdrop-filter: blur(6px);
+    }
+    #splashOverlay.hidden { display: none; }
+    .splash-card {
+      width: min(94vw, 440px);
+      max-height: 92dvh;
+      overflow-y: auto;
+      padding: 18px 16px;
+      border-radius: 20px;
+      background: linear-gradient(180deg, rgba(15, 23, 42, 0.96), rgba(30, 41, 59, 0.96));
+      border: 3px solid #facc15;
+      box-shadow: 0 20px 50px rgba(0, 0, 0, 0.75);
+      text-align: center;
+      color: #f8fafc;
+    }
+    .splash-badge {
+      display: inline-block;
+      padding: 3px 10px;
+      margin-bottom: 6px;
+      border-radius: 999px;
+      background: #991b1b;
+      border: 1px solid #fde047;
+      color: #fef08a;
+      font-size: 11px;
+      font-weight: 900;
+      letter-spacing: 1px;
+      text-transform: uppercase;
+    }
+    .splash-title {
+      margin: 2px 0 4px;
+      font-size: clamp(26px, 6vw, 34px);
+      font-weight: 900;
+      letter-spacing: 1px;
+      color: #fde047;
+      text-shadow: 0 3px 0 #991b1b, 0 6px 16px rgba(0, 0, 0, 0.6);
+    }
+    .splash-sub {
+      margin: 0 0 14px;
+      font-size: 12px;
+      color: #cbd5e1;
+    }
+    .splash-play-btn {
+      width: 100%;
+      padding: 14px 16px;
+      margin-bottom: 12px;
+      border-radius: 14px;
+      border: 2.5px solid #fef08a;
+      background: linear-gradient(180deg, #22c55e, #15803d);
+      color: #ffffff;
+      font-size: 17px;
+      font-weight: 900;
+      letter-spacing: 0.8px;
+      text-transform: uppercase;
+      box-shadow: 0 6px 18px rgba(21, 128, 61, 0.45);
+      cursor: pointer;
+    }
+    .splash-play-btn:active { transform: scale(0.97); }
+    .opt-box {
+      text-align: left;
+      padding: 10px 12px;
+      margin-bottom: 12px;
+      border-radius: 14px;
+      background: rgba(15, 23, 42, 0.75);
+      border: 1.5px solid rgba(250, 204, 21, 0.35);
+      display: flex;
+      flex-direction: column;
+      gap: 9px;
+    }
+    .opt-row {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 8px;
+      font-size: 12px;
+      font-weight: 800;
+      color: #e2e8f0;
+    }
+    .opt-pills {
+      display: flex;
+      gap: 4px;
+    }
+    .opt-pill {
+      border: 1px solid rgba(255, 255, 255, 0.22);
+      border-radius: 8px;
+      padding: 5px 8px;
+      font-size: 11px;
+      font-weight: 800;
+      color: #cbd5e1;
+      background: #1e293b;
+      cursor: pointer;
+    }
+    .opt-pill.active {
+      background: #eab308;
+      color: #0f172a;
+      border-color: #fef08a;
+    }
+    .splash-sub-btns {
+      display: flex;
+      gap: 8px;
+    }
+    .splash-sub-btns button {
+      flex: 1;
+      text-align: center;
+    }
+  </style>
+</head>
+<body>
+  <canvas id="gameCanvas"></canvas>
+
+  <!-- Compact Floating Menu -->
+  <button id="menuBtn" type="button">☰ MENU</button>
+  <div id="menuDrawer">
+    <button id="btnMainMenu" class="drawer-btn" type="button">⚙️ Main Menu & Options</button>
+    <button id="btnScores" class="drawer-btn gold" type="button">🏆 Top-10 Scores</button>
+    <button id="btnWav" class="drawer-btn blue" type="button">🎙️ WAV Studio & Mixer</button>
+    <button id="btnMusic" class="drawer-btn green" type="button">🎵 Music: ON</button>
+    <button id="btnSfx" class="drawer-btn green" type="button">🔊 SFX: ON</button>
+    <button id="btnNew" class="drawer-btn red" type="button">🔄 New Match</button>
+  </div>
+
+  <!-- Floating Bottom Controls -->
+  <div id="bottomBar">
+    <div id="stepPill">▶ 1. MOVE SANTA (←/→ or DRAG) • 2. AIM & SPIN • 3. POWER</div>
+    <div class="ctrl-row">
+      <button id="btnLeft" class="nudge-btn" type="button">←</button>
+      <button id="actionBtn" type="button">LOCK POSITION</button>
+      <button id="btnRight" class="nudge-btn" type="button">→</button>
+    </div>
+  </div>
+
+  <!-- Local Top-10 Leaderboard Modal -->
+  <div id="lbModal" class="modal">
+    <div class="modal-card">
+      <div class="modal-head">
+        <h2>🏆 North Pole Top-10</h2>
+        <button id="closeLbBtn" class="close-btn" type="button">Close</button>
+      </div>
+      <div id="lbSubmitArea" style="display:none;">
+        <p id="lbFinalMsg" style="margin:0 0 8px; font-size:13px; color:#fde047; font-weight:800;"></p>
+        <div class="lb-form">
+          <input id="lbNameInput" type="text" maxlength="14" placeholder="Your Name / Initials" />
+          <button id="lbSaveBtn" class="wav-btn test" type="button">Save</button>
+        </div>
+      </div>
+      <div id="lbList"></div>
+    </div>
+  </div>
+
+  <!-- Custom WAV Studio & Audio Mixer Modal -->
+  <div id="wavModal" class="modal">
+    <div class="modal-card">
+      <div class="modal-head">
+        <h2>🎙️ Custom WAV Audio Studio</h2>
+        <button id="closeWavBtn" class="close-btn" type="button">Close</button>
+      </div>
+      <div class="mixer-box">
+        <div class="mixer-row">
+          <span>Master</span>
+          <input id="volMaster" type="range" min="0" max="100" value="85" />
+          <span id="volMasterVal" class="mixer-val">85%</span>
+        </div>
+        <div class="mixer-row">
+          <span>SFX</span>
+          <input id="volSfx" type="range" min="0" max="100" value="90" />
+          <span id="volSfxVal" class="mixer-val">90%</span>
+        </div>
+        <div class="mixer-row">
+          <span>Music</span>
+          <input id="volMusic" type="range" min="0" max="100" value="55" />
+          <span id="volMusicVal" class="mixer-val">55%</span>
+        </div>
+        <div class="mixer-footer">
+          <button id="btnVoiceToggle" class="wav-btn test" type="button">🗣️ Retro Voice: ON</button>
+          <button id="btnResetWavs" class="wav-btn clear" type="button">Reset All WAVs</button>
+        </div>
+      </div>
+      <p style="margin:0 0 10px; font-size:11px; color:#94a3b8;">
+        Load one or more <code>.wav</code> (or <code>.mp3/.ogg</code>) clips from your phone or PC for any slot below. Multiple clips in a slot play at random. Empty slots use the built-in layered retro synth!
+      </p>
+      <div id="wavSlotsContainer"></div>
+    </div>
+  </div>
+
+  <!-- Splash Screen & Main Menu Overlay -->
+  <div id="splashOverlay">
+    <div class="splash-card">
+      <div class="splash-badge">❄️ 1999 North Pole Edition ❄️</div>
+      <h1 class="splash-title">ELF BOWLING</h1>
+      <p class="splash-sub">Move Santa, dial your hook spin, and bowl over the striking elf union!</p>
+      <button id="btnSplashPlay" class="splash-play-btn" type="button">🎳 PLAY CLASSIC (10 FRAMES)</button>
+
+      <div class="opt-box">
+        <div class="opt-row">
+          <span>🔊 Sound & Music</span>
+          <div class="opt-pills">
+            <button id="optMusicBtn" class="opt-pill active" type="button">Music: ON</button>
+            <button id="optSfxBtn" class="opt-pill active" type="button">SFX: ON</button>
+          </div>
+        </div>
+        <div class="opt-row">
+          <span>🤬 Crudeness</span>
+          <div class="opt-pills" id="crudenessGroup">
+            <button class="opt-pill" data-val="tame" type="button">PG</button>
+            <button class="opt-pill active" data-val="classic" type="button">1999</button>
+            <button class="opt-pill" data-val="uncensored" type="button">Max</button>
+          </div>
+        </div>
+        <div class="opt-row">
+          <span>🪓 Gore / Slapstick</span>
+          <div class="opt-pills" id="goreGroup">
+            <button class="opt-pill" data-val="off" type="button">Off</button>
+            <button class="opt-pill active" data-val="classic" type="button">Classic</button>
+            <button class="opt-pill" data-val="extra" type="button">Extra</button>
+          </div>
+        </div>
+      </div>
+
+      <div class="splash-sub-btns">
+        <button id="btnSplashScores" class="drawer-btn gold" type="button">🏆 Top-10</button>
+        <button id="btnSplashWav" class="drawer-btn blue" type="button">🎙️ WAV Studio</button>
+      </div>
+    </div>
+  </div>
+
+<script>
+(() => {
+  'use strict';
+
+  // =========================================================================
+  // 1. CANVAS, VIEWPORTS & SETTINGS
+  // =========================================================================
+  const canvas = document.getElementById('gameCanvas');
+  const ctx = canvas.getContext('2d');
+
+  let W = window.innerWidth;
+  let H = window.innerHeight;
+  let dpr = Math.min(window.devicePixelRatio || 1, 2);
+  let isPortrait = H >= W;
+  let vpAlley = { x: 0, y: 0, w: W, h: H };
+  let vpPin = { x: 0, y: 0, w: W, h: H };
+
+  function resizeCanvas() {
+    W = window.innerWidth;
+    H = window.innerHeight;
+    dpr = Math.min(window.devicePixelRatio || 1, 2);
+    canvas.width = Math.floor(W * dpr);
+    canvas.height = Math.floor(H * dpr);
+    canvas.style.width = `${W}px`;
+    canvas.style.height = `${H}px`;
+    ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+
+    isPortrait = H >= W;
+    if (isPortrait) {
+      // Mobile / Portrait: Top = Close-Up Pin Deck, Bottom = Full Alley & Santa
+      const splitY = Math.floor(H * 0.44);
+      vpPin = { x: 0, y: 0, w: W, h: splitY };
+      vpAlley = { x: 0, y: splitY, w: W, h: H - splitY };
+    } else {
+      // PC / Landscape: Left = Full Alley & Santa, Right = Close-Up Pin Deck
+      const splitX = Math.floor(W * 0.5);
+      vpAlley = { x: 0, y: 0, w: splitX, h: H };
+      vpPin = { x: splitX, y: 0, w: W - splitX, h: H };
+    }
+  }
+  window.addEventListener('resize', resizeCanvas);
+  if (window.visualViewport) window.visualViewport.addEventListener('resize', resizeCanvas);
+  resizeCanvas();
+
+  function haptic(ms = 18) {
+    try { if (navigator.vibrate) navigator.vibrate(ms); } catch (e) {}
+  }
+
+  // Persisted Game Options (Crudeness, Gore, Splash)
+  const GAME_OPTS_KEY = 'elf_bowling_opts_v1';
+  const gameSettings = {
+    crudeness: 'classic', // 'tame' | 'classic' | 'uncensored'
+    gore: 'classic',      // 'off' | 'classic' | 'extra'
+    splashOpen: true
+  };
+  try {
+    const savedOpts = JSON.parse(localStorage.getItem(GAME_OPTS_KEY) || '{}');
+    if (['tame', 'classic', 'uncensored'].includes(savedOpts.crudeness)) gameSettings.crudeness = savedOpts.crudeness;
+    if (['off', 'classic', 'extra'].includes(savedOpts.gore)) gameSettings.gore = savedOpts.gore;
+  } catch (e) {}
+  function saveGameSettings() {
+    try {
+      localStorage.setItem(GAME_OPTS_KEY, JSON.stringify({
+        crudeness: gameSettings.crudeness,
+        gore: gameSettings.gore
+      }));
+    } catch (e) {}
+  }
+
+  // =========================================================================
+  // 2. AUDIO ENGINE + LAYERED SFX + CUSTOM WAV STUDIO (#5)
+  // =========================================================================
+  const AUDIO_PREFS_KEY = 'elf_bowling_audio_prefs_v1';
+  const WAV_SLOTS = [
+    { key: 'elfLaugh', label: 'Elf Laugh / Taunt' },
+    { key: 'elfHit', label: 'Elf Hit / Yelp' },
+    { key: 'gutter', label: 'Gutterball Yell' },
+    { key: 'moon', label: 'Mooning / Spank' },
+    { key: 'fart', label: 'Elf Fart / Gag' },
+    { key: 'santaGrunt', label: 'Santa Throw Grunt' },
+    { key: 'strike', label: 'Santa Strike / Spare' },
+    { key: 'commentary', label: 'Commentary / Bear Roar' },
+    { key: 'music', label: 'Background Music (Loop)' }
+  ];
+
+  const AudioSys = {
+    ctx: null,
+    masterGain: null,
+    sfxGain: null,
+    musicGain: null,
+    sfxOn: true,
+    musicOn: true,
+    voiceOn: true,
+    vols: { master: 0.85, sfx: 0.9, music: 0.55 },
+    musicTimer: null,
+    musicStep: 0,
+    customBuffers: {},
+    customNames: {},
+    customMusicNode: null,
+    rollState: null,
+
+    loadPrefs() {
+      try {
+        const raw = localStorage.getItem(AUDIO_PREFS_KEY);
+        if (raw) {
+          const p = JSON.parse(raw);
+          if (typeof p.master === 'number') this.vols.master = Math.max(0, Math.min(1, p.master));
+          if (typeof p.sfx === 'number') this.vols.sfx = Math.max(0, Math.min(1, p.sfx));
+          if (typeof p.music === 'number') this.vols.music = Math.max(0, Math.min(1, p.music));
+          if (typeof p.voiceOn === 'boolean') this.voiceOn = p.voiceOn;
+        }
+      } catch (e) {}
+    },
+    savePrefs() {
+      try {
+        localStorage.setItem(AUDIO_PREFS_KEY, JSON.stringify({
+          master: this.vols.master,
+          sfx: this.vols.sfx,
+          music: this.vols.music,
+          voiceOn: this.voiceOn
+        }));
+      } catch (e) {}
+    },
+    applyGains() {
+      if (!this.ctx || !this.masterGain) return;
+      const now = this.ctx.currentTime;
+      this.masterGain.gain.setTargetAtTime(this.vols.master, now, 0.02);
+      this.sfxGain.gain.setTargetAtTime(this.sfxOn ? this.vols.sfx : 0, now, 0.02);
+      this.musicGain.gain.setTargetAtTime(this.musicOn ? this.vols.music : 0, now, 0.02);
+    },
+    init() {
+      if (!this.ctx) {
+        const AC = window.AudioContext || window.webkitAudioContext;
+        if (AC) {
+          this.ctx = new AC();
+          this.masterGain = this.ctx.createGain();
+          this.sfxGain = this.ctx.createGain();
+          this.musicGain = this.ctx.createGain();
+          const comp = this.ctx.createDynamicsCompressor ? this.ctx.createDynamicsCompressor() : null;
+          this.sfxGain.connect(this.masterGain);
+          this.musicGain.connect(this.masterGain);
+          if (comp) {
+            this.masterGain.connect(comp);
+            comp.connect(this.ctx.destination);
+          } else {
+            this.masterGain.connect(this.ctx.destination);
+          }
+          this.applyGains();
+        }
+      }
+      if (this.ctx && this.ctx.state === 'suspended') {
+        this.ctx.resume().catch(() => {});
+      }
+      if (this.musicOn && !this.musicTimer && !this.customMusicNode) {
+        this.startMusic();
+      }
+    },
+    hasCustom(slotKey) {
+      return !!(this.customBuffers[slotKey] && this.customBuffers[slotKey].length);
+    },
+    playCustom(slotKey, vol = 0.85, loop = false) {
+      if (!this.ctx) return false;
+      if (slotKey === 'music' && !this.musicOn) return false;
+      if (slotKey !== 'music' && !this.sfxOn) return false;
+      const arr = this.customBuffers[slotKey];
+      if (!arr || !arr.length) return false;
+      try {
+        const buf = arr[Math.floor(Math.random() * arr.length)];
+        const src = this.ctx.createBufferSource();
+        src.buffer = buf;
+        src.loop = loop;
+        const g = this.ctx.createGain();
+        g.gain.value = vol;
+        src.connect(g);
+        g.connect(slotKey === 'music' ? this.musicGain : this.sfxGain);
+        src.start(0);
+        if (loop && slotKey === 'music') {
+          this.stopCustomMusic();
+          this.customMusicNode = src;
+        }
+        return true;
+      } catch (e) { return false; }
+    },
+    stopCustomMusic() {
+      if (this.customMusicNode) {
+        try { this.customMusicNode.stop(); } catch (e) {}
+        this.customMusicNode = null;
+      }
+    },
+    tone(freq, dur, type = 'triangle', vol = 0.14, delay = 0, slideTo = null, bus = 'sfx') {
+      if (!this.ctx) return;
+      if (bus === 'sfx' && !this.sfxOn) return;
+      if (bus === 'music' && !this.musicOn) return;
+      try {
+        const now = this.ctx.currentTime + delay;
+        const osc = this.ctx.createOscillator();
+        const gain = this.ctx.createGain();
+        osc.type = type;
+        osc.frequency.setValueAtTime(freq, now);
+        if (slideTo) osc.frequency.exponentialRampToValueAtTime(Math.max(20, slideTo), now + dur);
+        gain.gain.setValueAtTime(vol, now);
+        gain.gain.exponentialRampToValueAtTime(0.001, now + dur);
+        osc.connect(gain);
+        gain.connect(bus === 'music' ? this.musicGain : this.sfxGain);
+        osc.start(now);
+        osc.stop(now + dur + 0.02);
+      } catch (e) {}
+    },
+    noise(dur, vol = 0.16, delay = 0, cutoff = 1200, filterType = 'lowpass', q = 1, bus = 'sfx') {
+      if (!this.ctx) return;
+      if (bus === 'sfx' && !this.sfxOn) return;
+      if (bus === 'music' && !this.musicOn) return;
+      try {
+        const now = this.ctx.currentTime + delay;
+        const len = Math.max(1, Math.floor(this.ctx.sampleRate * dur));
+        const buf = this.ctx.createBuffer(1, len, this.ctx.sampleRate);
+        const data = buf.getChannelData(0);
+        for (let i = 0; i < len; i++) data[i] = Math.random() * 2 - 1;
+        const src = this.ctx.createBufferSource();
+        src.buffer = buf;
+        const filt = this.ctx.createBiquadFilter();
+        filt.type = filterType;
+        filt.frequency.setValueAtTime(cutoff, now);
+        filt.Q.value = q;
+        const g = this.ctx.createGain();
+        g.gain.setValueAtTime(vol, now);
+        g.gain.exponentialRampToValueAtTime(0.001, now + dur);
+        src.connect(filt);
+        filt.connect(g);
+        g.connect(bus === 'music' ? this.musicGain : this.sfxGain);
+        src.start(now);
+      } catch (e) {}
+    },
+    startRollSound() {
+      if (!this.sfxOn || !this.ctx) return;
+      this.stopRollSound();
+      try {
+        const sr = this.ctx.sampleRate;
+        const buf = this.ctx.createBuffer(1, sr * 2, sr);
+        const d = buf.getChannelData(0);
+        for (let i = 0; i < d.length; i++) d[i] = Math.random() * 2 - 1;
+        const src = this.ctx.createBufferSource();
+        src.buffer = buf;
+        src.loop = true;
+        const filt = this.ctx.createBiquadFilter();
+        filt.type = 'bandpass';
+        filt.frequency.value = 280;
+        filt.Q.value = 1.4;
+        const rumbleOsc = this.ctx.createOscillator();
+        rumbleOsc.type = 'sine';
+        rumbleOsc.frequency.value = 62;
+        const g = this.ctx.createGain();
+        g.gain.value = 0.001;
+        const oscGain = this.ctx.createGain();
+        oscGain.gain.value = 0.25;
+        src.connect(filt);
+        filt.connect(g);
+        rumbleOsc.connect(oscGain);
+        oscGain.connect(g);
+        g.connect(this.sfxGain);
+        src.start();
+        rumbleOsc.start();
+        this.rollState = { src, filt, rumbleOsc, g };
+      } catch (e) {}
+    },
+    updateRollSound(speed, inGutter) {
+      if (!this.rollState || !this.ctx) return;
+      const now = this.ctx.currentTime;
+      const norm = Math.min(1, Math.max(0, speed / 0.52));
+      const targetFreq = inGutter ? 140 : (210 + norm * 360);
+      const targetGain = this.sfxOn ? (inGutter ? 0.08 : 0.04 + norm * 0.14) : 0;
+      this.rollState.filt.frequency.setTargetAtTime(targetFreq, now, 0.05);
+      this.rollState.rumbleOsc.frequency.setTargetAtTime(inGutter ? 46 : 56 + norm * 28, now, 0.05);
+      this.rollState.g.gain.setTargetAtTime(targetGain, now, 0.05);
+    },
+    stopRollSound() {
+      if (!this.rollState) return;
+      try {
+        const { src, rumbleOsc, g } = this.rollState;
+        if (this.ctx) g.gain.setTargetAtTime(0.0001, this.ctx.currentTime, 0.03);
+        setTimeout(() => { try { src.stop(); rumbleOsc.stop(); } catch (e) {} }, 90);
+      } catch (e) {}
+      this.rollState = null;
+    },
+    speak(text, isSanta = false) {
+      if (!this.voiceOn || !this.sfxOn) return;
+      if (typeof window === 'undefined' || !('speechSynthesis' in window)) return;
+      try {
+        const clean = String(text).replace(/[*!]+/g, '').trim();
+        if (!clean) return;
+        window.speechSynthesis.cancel();
+        const u = new SpeechSynthesisUtterance(clean);
+        u.pitch = isSanta ? 0.62 : 1.65;
+        u.rate = isSanta ? 0.95 : 1.18;
+        u.volume = Math.min(1, this.vols.master * this.vols.sfx);
+        window.speechSynthesis.speak(u);
+      } catch (e) {}
+    },
+    startMusic() {
+      if (!this.musicOn || !this.ctx) return;
+      if (this.playCustom('music', 0.65, true)) return;
+      if (this.musicTimer) return;
+      const melody = [
+        330, 330, 330, 0, 330, 330, 330, 0, 330, 392, 262, 294, 330, 0, 0, 0,
+        349, 349, 349, 349, 349, 330, 330, 330, 330, 294, 294, 330, 294, 0, 392, 0
+      ];
+      const bass = [
+        131, 0, 196, 0, 131, 0, 196, 0, 131, 0, 196, 0, 131, 0, 196, 0,
+        175, 0, 131, 0, 131, 0, 196, 0, 147, 0, 196, 0, 196, 0, 147, 0
+      ];
+      this.musicTimer = setInterval(() => {
+        if (!this.musicOn || !this.ctx || this.ctx.state !== 'running') return;
+        const idx = this.musicStep % melody.length;
+        const f = melody[idx];
+        const b = bass[idx];
+        this.musicStep++;
+        if (f > 0) this.tone(f, 0.19, 'triangle', 0.075, 0, null, 'music');
+        if (b > 0) this.tone(b, 0.21, 'sine', 0.06, 0, null, 'music');
+        if (idx % 2 === 1) this.noise(0.04, 0.025, 0, 5200, 'highpass', 1, 'music');
+      }, 235);
+    },
+    stopMusic() {
+      if (this.musicTimer) { clearInterval(this.musicTimer); this.musicTimer = null; }
+      this.stopCustomMusic();
+    },
+    playThrow() {
+      if (this.playCustom('santaGrunt', 0.85)) return;
+      this.tone(165, 0.18, 'sawtooth', 0.13, 0, 92);
+      this.noise(0.16, 0.12, 0.02, 750);
+    },
+    playPinHit(big = false) {
+      if (big && Math.random() < 0.45 && this.playCustom('elfHit', 0.85)) return;
+      const pitchJitter = 0.88 + Math.random() * 0.28;
+      this.noise(0.09, big ? 0.24 : 0.14, 0, 2200 * pitchJitter, 'bandpass', 2.2);
+      this.tone(660 * pitchJitter, 0.09, 'triangle', big ? 0.16 : 0.1, 0, 260);
+      this.tone(1140 * pitchJitter, 0.07, 'sine', big ? 0.1 : 0.06, 0.025, 420);
+      this.noise(0.06, 0.09, 0.06, 1700, 'bandpass', 1.8);
+      if (big) this.tone(760 * pitchJitter, 0.14, 'triangle', 0.11, 0.03, 1280);
+    },
+    playCrowdCheer(big = true) {
+      if (!this.sfxOn || !this.ctx) return;
+      this.noise(big ? 0.95 : 0.55, big ? 0.16 : 0.1, 0.05, 1100, 'bandpass', 0.9);
+      this.noise(big ? 0.85 : 0.45, big ? 0.12 : 0.07, 0.12, 2400, 'bandpass', 1.1);
+      if (big) {
+        [523, 659, 784, 1046].forEach((n, i) => this.tone(n, 0.24, 'triangle', 0.11, 0.06 + i * 0.07));
+      }
+    },
+    playCrowdGroan() {
+      if (!this.sfxOn || !this.ctx) return;
+      this.noise(0.65, 0.12, 0.04, 520, 'bandpass', 1.6);
+      this.tone(240, 0.24, 'sawtooth', 0.09, 0.04, 175);
+      this.tone(175, 0.34, 'sawtooth', 0.09, 0.24, 118);
+    },
+    playStrike() {
+      if (!this.playCustom('strike', 0.9)) {
+        [523, 659, 784, 1046].forEach((n, i) => this.tone(n, 0.22, 'square', 0.12, i * 0.08));
+        this.speak('Ho ho ho! Strike!', true);
+      }
+      this.playCrowdCheer(true);
+    },
+    playGutter() {
+      if (!this.playCustom('gutter', 0.9)) {
+        this.tone(320, 0.24, 'sawtooth', 0.12, 0, 140);
+        this.tone(240, 0.34, 'sawtooth', 0.12, 0.18, 95);
+      }
+      this.playCrowdGroan();
+    },
+    playMoon() {
+      if (this.playCustom('moon', 0.9)) return;
+      this.tone(360, 0.08, 'square', 0.12, 0, 520);
+      this.tone(290, 0.09, 'square', 0.12, 0.14, 440);
+      this.noise(0.08, 0.18, 0.12, 2200);
+    },
+    playFart() {
+      if (this.playCustom('fart', 0.9)) return;
+      this.tone(115, 0.38, 'sawtooth', 0.19, 0, 48);
+      this.noise(0.34, 0.2, 0.02, 420);
+    },
+    playClank() {
+      this.noise(0.09, 0.16, 0, 2600, 'bandpass', 2.4);
+      this.tone(240, 0.1, 'square', 0.09, 0, 150);
+    },
+    playPop() {
+      this.tone(220, 0.09, 'sine', 0.18, 0, 880);
+      this.noise(0.06, 0.15, 0.04, 3000, 'bandpass', 1.8);
+    },
+    playBonk() {
+      this.tone(260, 0.16, 'triangle', 0.22, 0, 85);
+      this.tone(520, 0.12, 'sine', 0.14, 0.06, 390);
+    },
+    playSquish() {
+      this.noise(0.14, 0.18, 0, 900);
+      this.tone(320, 0.15, 'sawtooth', 0.12, 0, 90);
+    },
+    playRoar() {
+      if (this.playCustom('commentary', 0.9)) return;
+      this.tone(120, 0.55, 'sawtooth', 0.2, 0, 62);
+      this.noise(0.5, 0.2, 0.04, 580);
+    },
+    playTaunt() {
+      if (this.playCustom('elfLaugh', 0.8)) return;
+      this.tone(620, 0.08, 'triangle', 0.09, 0, 760);
+      this.tone(720, 0.08, 'triangle', 0.09, 0.09, 640);
+    }
+  };
+  AudioSys.loadPrefs();
+
+  function renderWavStudio() {
+    const vm = document.getElementById('volMaster');
+    const vs = document.getElementById('volSfx');
+    const vmu = document.getElementById('volMusic');
+    const vBtn = document.getElementById('btnVoiceToggle');
+    if (vm) { vm.value = Math.round(AudioSys.vols.master * 100); document.getElementById('volMasterVal').textContent = `${vm.value}%`; }
+    if (vs) { vs.value = Math.round(AudioSys.vols.sfx * 100); document.getElementById('volSfxVal').textContent = `${vs.value}%`; }
+    if (vmu) { vmu.value = Math.round(AudioSys.vols.music * 100); document.getElementById('volMusicVal').textContent = `${vmu.value}%`; }
+    if (vBtn) {
+      vBtn.textContent = `🗣️ Retro Voice: ${AudioSys.voiceOn ? 'ON' : 'OFF'}`;
+      vBtn.className = 'wav-btn ' + (AudioSys.voiceOn ? 'test' : 'clear');
+    }
+
+    const container = document.getElementById('wavSlotsContainer');
+    container.innerHTML = '';
+    WAV_SLOTS.forEach(slot => {
+      const names = AudioSys.customNames[slot.key] || [];
+      const row = document.createElement('div');
+      row.className = 'wav-slot';
+      row.innerHTML = `
+        <div class="wav-info">
+          <div class="wav-title">${slot.label}</div>
+          <div class="wav-sub">${names.length ? `${names.length} file(s): ${names.join(', ')}` : 'Built-in retro synth'}</div>
+        </div>
+        <div class="wav-actions">
+          <label class="wav-btn">Load<input type="file" accept="audio/*" multiple style="display:none" /></label>
+          <button class="wav-btn test" type="button">Test</button>
+          <button class="wav-btn clear" type="button">✕</button>
+        </div>
+      `;
+      const input = row.querySelector('input');
+      input.addEventListener('change', async (e) => {
+        AudioSys.init();
+        const files = Array.from(e.target.files || []);
+        if (!files.length || !AudioSys.ctx) return;
+        const decoded = [];
+        const fileNames = [];
+        for (const f of files) {
+          try {
+            const ab = await f.arrayBuffer();
+            const buf = await AudioSys.ctx.decodeAudioData(ab.slice(0));
+            decoded.push(buf);
+            fileNames.push(f.name);
+          } catch (err) {}
+        }
+        if (decoded.length) {
+          AudioSys.customBuffers[slot.key] = (AudioSys.customBuffers[slot.key] || []).concat(decoded);
+          AudioSys.customNames[slot.key] = (AudioSys.customNames[slot.key] || []).concat(fileNames);
+          if (slot.key === 'music' && AudioSys.musicOn) {
+            AudioSys.stopMusic();
+            AudioSys.startMusic();
+          }
+          renderWavStudio();
+        }
+      });
+      row.querySelector('.test').addEventListener('click', () => {
+        AudioSys.init();
+        if (slot.key === 'music') {
+          AudioSys.stopMusic();
+          AudioSys.startMusic();
+        } else if (!AudioSys.playCustom(slot.key, 0.9)) {
+          if (slot.key === 'elfLaugh') AudioSys.playTaunt();
+          else if (slot.key === 'elfHit') AudioSys.playPinHit(true);
+          else if (slot.key === 'gutter') AudioSys.playGutter();
+          else if (slot.key === 'moon') AudioSys.playMoon();
+          else if (slot.key === 'fart') AudioSys.playFart();
+          else if (slot.key === 'santaGrunt') AudioSys.playThrow();
+          else if (slot.key === 'strike') AudioSys.playStrike();
+          else AudioSys.playRoar();
+        }
+      });
+      row.querySelector('.clear').addEventListener('click', () => {
+        delete AudioSys.customBuffers[slot.key];
+        delete AudioSys.customNames[slot.key];
+        if (slot.key === 'music') {
+          AudioSys.stopMusic();
+          if (AudioSys.musicOn) AudioSys.startMusic();
+        }
+        renderWavStudio();
+      });
+      container.appendChild(row);
+    });
+  }
+
+  // =========================================================================
+  // 3. LOCAL TOP-10 LEADERBOARD
+  // =========================================================================
+  const LB_KEY = 'elf_bowling_lb_v1';
+  const DEFAULT_LB = [
+    { name: 'Mrs. Claus', score: 214 },
+    { name: 'Rudolph', score: 188 },
+    { name: 'Frosty', score: 162 },
+    { name: 'Elliott', score: 135 },
+    { name: 'Grinch', score: 112 }
+  ];
+
+  function loadScores() {
+    try {
+      const raw = localStorage.getItem(LB_KEY);
+      if (raw) {
+        const parsed = JSON.parse(raw);
+        if (Array.isArray(parsed) && parsed.length) return parsed;
+      }
+    } catch (e) {}
+    return DEFAULT_LB.slice();
+  }
+  function saveScore(name, score) {
+    const list = loadScores();
+    list.push({ name: (name || 'SANTA').trim().slice(0, 14) || 'SANTA', score, isMe: true });
+    list.sort((a, b) => b.score - a.score);
+    const top10 = list.slice(0, 10);
+    try { localStorage.setItem(LB_KEY, JSON.stringify(top10)); } catch (e) {}
+    return top10;
+  }
+  function renderLeaderboard(pendingScore = null) {
+    const submitArea = document.getElementById('lbSubmitArea');
+    const finalMsg = document.getElementById('lbFinalMsg');
+    if (pendingScore !== null) {
+      submitArea.style.display = 'block';
+      finalMsg.textContent = `Match Complete! Final Score: ${pendingScore}`;
+    } else {
+      submitArea.style.display = 'none';
+    }
+    const list = loadScores();
+    const el = document.getElementById('lbList');
+    el.innerHTML = '';
+    list.forEach((row, idx) => {
+      const div = document.createElement('div');
+      div.className = 'lb-row' + (row.isMe ? ' me' : '');
+      div.innerHTML = `<span>#${idx + 1} ${row.name}</span><span style="color:#fde047">${row.score}</span>`;
+      el.appendChild(div);
+    });
+  }
+
+  // =========================================================================
+  // 4. 3D PROJECTION & CAMERA HELPERS
+  // =========================================================================
+  const LANE = {
+    halfW: 1.72,
+    gutterW: 0.42,
+    headPinZ: 15.8,
+    pitZ: 19.6
+  };
+
+  function projectToVP(x, y, z, vp, mode) {
+    if (mode === 'alley') {
+      // Full-lane perspective from right over Santa's shoulder
+      const camZ = -3.4;
+      const camY = 2.45;
+      const dz = Math.max(0.4, z - camZ);
+      const focal = Math.min(vp.w * 0.92, vp.h * 1.15);
+      const horizonY = vp.y + vp.h * 0.25;
+      const s = focal / dz;
+      return {
+        x: vp.x + vp.w * 0.5 + x * s,
+        y: horizonY + (camY - y) * s,
+        s
+      };
+    } else {
+      // Close-up Pin-Deck Camera showing all 10 elves & hanging claws
+      const camZ = 10.6;
+      const camY = 1.65;
+      const dz = Math.max(0.5, z - camZ);
+      const focal = Math.min(vp.w * 1.18, vp.h * 1.45);
+      const horizonY = vp.y + vp.h * 0.36;
+      const s = focal / dz;
+      return {
+        x: vp.x + vp.w * 0.5 + x * s,
+        y: horizonY + (camY - y) * s,
+        s
+      };
+    }
+  }
+
+  function drawQuad3D(p1, p2, p3, p4, fillStyle, strokeStyle = null) {
+    ctx.beginPath();
+    ctx.moveTo(p1.x, p1.y);
+    ctx.lineTo(p2.x, p2.y);
+    ctx.lineTo(p3.x, p3.y);
+    ctx.lineTo(p4.x, p4.y);
+    ctx.closePath();
+    if (fillStyle) {
+      ctx.fillStyle = fillStyle;
+      ctx.fill();
+    }
+    if (strokeStyle) {
+      ctx.strokeStyle = strokeStyle;
+      ctx.stroke();
+    }
+  }
+
+  // =========================================================================
+  // 5. GAME STATE, USBC 10-FRAME SCORING & PINS
+  // =========================================================================
+  const STATE = {
+    POSITION: 0,
+    AIM: 1,
+    POWER: 2,
+    THROWING: 3,
+    ROLLING: 4,
+    SETTLING: 5,
+    PINSETTER: 6,
+    GAMEOVER: 7
+  };
+
+  let gameState = STATE.POSITION;
+  let tick = 0;
+  let frameIndex = 0;      // 0..9
+  let ballInFrame = 0;     // 0, 1, or 2 (in 10th)
+  let rolls = [];          // Flat list of knocked pins per throw
+  let strikeStreak = 0;
+  let gutterStreak = 0;
+  let roundCounter = 0;
+
+  let santaX = 0;
+  let aimVal = 0;          // -1..1
+  let aimDir = 1;
+  let spinVal = 0;         // -1 (left hook) .. +1 (right hook)
+  let powerVal = 0.55;
+  let powerDir = 1;
+  let throwAnim = 0;
+  let settleTimer = 0;
+  let holdDir = 0;
+  let shakeTimer = 0;
+  let shakeAmp = 0;
+  let hitStopTimer = 0;
+  let pendingScoreSave = null;
+
+  const ball = {
+    active: false,
+    x: 0, y: 0.24, z: 0.2,
+    vx: 0, vz: 0,
+    spin: 0,
+    rot: 0,
+    inGutter: false,
+    gutterSide: 0,
+    trail: []
+  };
+
+  let pins = [];
+  function createFreshPins() {
+    pins = [];
+    const rowSpacing = 0.72;
+    const colSpacing = 0.76;
+    let id = 0;
+    for (let r = 0; r < 4; r++) {
+      for (let c = 0; c <= r; c++) {
+        const x = (c - r * 0.5) * colSpacing;
+        const z = LANE.headPinZ + r * rowSpacing;
+        pins.push({
+          id: id++,
+          x, y: 0, z,
+          vx: 0, vy: 0, vz: 0,
+          tilt: 0, vtilt: 0,
+          standing: true,
+          cleared: false,
+          snatched: false,
+          knockedThisThrow: false,
+          bruised: false,
+          pantsDown: false,
+          decapitated: false,
+          headLiftY: 0,
+          facingSanta: true,
+          gag: 'idle', // idle, scream, moon, bird, fart, barf, dance, sign, grabbed, headless
+          gagTimer: 0,
+          wobblePhase: Math.random() * Math.PI * 2,
+          drunkLevel: 0.7 + Math.random() * 1.1,
+          hasPatch: Math.random() < 0.65,
+          hatTilt: (Math.random() - 0.5) * 0.35
+        });
+      }
+    }
+    // Occasionally one elf holds a "SANTA SUX!" protest sign
+    if (Math.random() < 0.45 && pins.length) {
+      const p = pins[Math.floor(Math.random() * pins.length)];
+      p.gag = 'sign';
+      p.gagTimer = 999;
+    }
+  }
+
+  function calcUSBCFrames() {
+    const out = [];
+    let i = 0;
+    let running = 0;
+    for (let f = 0; f < 10; f++) {
+      const rec = { boxes: ['', '', ''], total: null };
+      if (f < 9) {
+        if (i < rolls.length) {
+          const r1 = rolls[i];
+          if (r1 === 10) {
+            rec.boxes[1] = 'X';
+            if (i + 2 < rolls.length) {
+              running += 10 + rolls[i + 1] + rolls[i + 2];
+              rec.total = running;
+            }
+            i += 1;
+          } else {
+            rec.boxes[0] = r1 === 0 ? '-' : String(r1);
+            if (i + 1 < rolls.length) {
+              const r2 = rolls[i + 1];
+              if (r1 + r2 === 10) {
+                rec.boxes[1] = '/';
+                if (i + 2 < rolls.length) {
+                  running += 10 + rolls[i + 2];
+                  rec.total = running;
+                }
+              } else {
+                rec.boxes[1] = r2 === 0 ? '-' : String(r2);
+                running += r1 + r2;
+                rec.total = running;
+              }
+              i += 2;
+            } else {
+              i += 1;
+            }
+          }
+        }
+      } else {
+        // 10th Frame
+        const r1 = rolls[i];
+        const r2 = rolls[i + 1];
+        const r3 = rolls[i + 2];
+        if (r1 !== undefined) {
+          rec.boxes[0] = r1 === 10 ? 'X' : (r1 === 0 ? '-' : String(r1));
+        }
+        if (r2 !== undefined) {
+          if (r1 === 10) rec.boxes[1] = r2 === 10 ? 'X' : (r2 === 0 ? '-' : String(r2));
+          else rec.boxes[1] = (r1 + r2 === 10) ? '/' : (r2 === 0 ? '-' : String(r2));
+        }
+        if (r3 !== undefined) {
+          if (r1 === 10 && r2 !== 10 && r2 + r3 === 10) rec.boxes[2] = '/';
+          else rec.boxes[2] = r3 === 10 ? 'X' : (r3 === 0 ? '-' : String(r3));
+        }
+        if (r1 !== undefined && r2 !== undefined) {
+          const needsThird = (r1 === 10) || (r1 + r2 === 10);
+          if (!needsThird) {
+            running += r1 + r2;
+            rec.total = running;
+          } else if (r3 !== undefined) {
+            running += r1 + r2 + r3;
+            rec.total = running;
+          }
+        }
+      }
+      out.push(rec);
+    }
+    return out;
+  }
+
+  function getTotalScore() {
+    const frames = calcUSBCFrames();
+    for (let f = 9; f >= 0; f--) {
+      if (frames[f].total !== null) return frames[f].total;
+    }
+    return 0;
+  }
+
+  // =========================================================================
+  // 6. ELF BANTER (5s VISIBILITY + 5s COOLDOWN) & CLASSIC CHANTS
+  // =========================================================================
+  const TAUNTS_TAME = [
+    'Elf, elf, baby!',
+    'Overtime pay or we strike!',
+    'Snow way you hit us, Santa!',
+    'More cookies, less bowling!',
+    'We want a union contract!',
+    'Nice try, Kris Kringle!'
+  ];
+  const TAUNTS_IDLE = [
+    'Is that all the balls you got, Santa?',
+    'Elf, elf, baby!',
+    'Your sack is sagging, old man!',
+    'Overtime pay or we strike!',
+    'Nice gut, tubby! *hic*',
+    'Santa Sux!!',
+    'My grandma bowls better!',
+    'Eat yellow snow, Claus!'
+  ];
+  const TAUNTS_BIRD = [
+    'READ BETWEEN THE MITTENS, SANTA!!',
+    'MISSED ME, FATSO!!',
+    'HA! TOO SLOW, OLD MAN!'
+  ];
+  const TAUNTS_GUTTER = [
+    'GUTTER BAAAAAALL!!',
+    'HO HO NO!! GUTTER BALL!!',
+    'IS THAT ALL THE BALLS YOU GOT, SANTA?!'
+  ];
+
+  let activeTaunt = null;
+  let tauntCooldown = 120;
+
+  function triggerTaunt(text, pinId = null, force = false) {
+    if (gameSettings.splashOpen) return;
+    if (!force && (activeTaunt || tauntCooldown > 0)) return;
+    if (!force && ComedyDirector.skyEvent && ComedyDirector.skyEvent.type === 'rudolph') return;
+
+    const standing = pins.filter(p => p.standing && !p.cleared && !p.snatched);
+    if (!standing.length && pinId === null) return;
+    const speaker = (pinId !== null ? pins.find(p => p.id === pinId) : null) ||
+      standing[Math.floor(Math.random() * standing.length)];
+    if (!speaker) return;
+
+    activeTaunt = {
+      text,
+      pinId: speaker.id,
+      timer: 300, // 5 seconds full visibility
+      fade: 60    // 1 second smooth fade
+    };
+    tauntCooldown = 300; // 5-second minimum cooldown after bubble clears
+    AudioSys.playTaunt();
+    if (force && !AudioSys.hasCustom('elfLaugh')) {
+      AudioSys.speak(text, false);
+    }
+  }
+
+  // =========================================================================
+  // 7. CENTRALIZED COMEDY DIRECTOR (#2) + POLAR BEAR SNATCH
+  // =========================================================================
+  function shuffleArr(arr) {
+    const a = arr.slice();
+    for (let i = a.length - 1; i > 0; i--) {
+      const j = Math.floor(Math.random() * (i + 1));
+      [a[i], a[j]] = [a[j], a[i]];
+    }
+    return a;
+  }
+
+  const ComedyDirector = {
+    skyBag: [],
+    laneBag: [],
+    skyEvent: null,
+    laneEvent: null,
+    bearEvent: null,
+    skyCooldown: 240,
+    laneCooldown: 520,
+
+    nextFromBag(bagKey, items) {
+      if (!this[bagKey].length) this[bagKey] = shuffleArr(items);
+      return this[bagKey].pop();
+    },
+    getRudolphBanner() {
+      if (gutterStreak >= 2) return 'GUTTER KING SANTA!!';
+      if (strikeStreak >= 2) return 'ELVES IN DANGER!!';
+      if (frameIndex === 9) return '10TH FRAME CHOKE?!';
+      return 'ELF UNION ON STRIKE!';
+    },
+    triggerBearSnatch() {
+      if (this.bearEvent) return;
+      const standing = pins.filter(p => p.standing && !p.cleared && !p.snatched);
+      if (!standing.length) return;
+      const victim = standing[Math.floor(Math.random() * standing.length)];
+      this.bearEvent = {
+        x: -3.6,
+        z: victim.z,
+        dir: 1,
+        victimId: victim.id,
+        grabbed: false,
+        timer: 0
+      };
+      AudioSys.playRoar();
+      triggerTaunt('AAAAH!! POLAR BEAR!!', victim.id, true);
+    },
+    nudgeOnDrama() {
+      this.skyCooldown = Math.min(this.skyCooldown, 140);
+    },
+    update() {
+      if (gameSettings.splashOpen) return;
+
+      // Polar Bear Snatch Event
+      if (this.bearEvent) {
+        const b = this.bearEvent;
+        b.timer++;
+        b.x += 0.028 * b.dir;
+        const v = pins.find(p => p.id === b.victimId);
+        if (v && !b.grabbed && Math.abs(b.x - v.x) < 0.35) {
+          b.grabbed = true;
+          v.snatched = true;
+          v.standing = false;
+          v.cleared = true;
+          spawnCallout('CHOMP!!', v.x, 1.0, v.z, '#f87171');
+          AudioSys.playPinHit(true);
+        }
+        if (b.x > 4.2) {
+          this.bearEvent = null;
+        }
+      }
+
+      // Sky / Ridge Background Spectacles (Steadier pacing)
+      if (this.skyEvent) {
+        const e = this.skyEvent;
+        e.t++;
+        if (e.type === 'rudolph') {
+          e.x += 0.0014;
+          if (e.x > 1.48) { this.skyEvent = null; this.skyCooldown = 440 + Math.floor(Math.random() * 240); }
+        } else if (e.type === 'sleigh') {
+          e.x -= 0.0015;
+          if (e.x < -0.52) { this.skyEvent = null; this.skyCooldown = 440 + Math.floor(Math.random() * 240); }
+        } else if (e.type === 'toboggan') {
+          if (!e.crashed) {
+            e.x += 0.0020;
+            if (e.x > 0.72) {
+              e.crashed = true;
+              e.crashT = 0;
+              AudioSys.playBonk();
+            }
+          } else {
+            e.crashT++;
+            if (e.crashT > 180) { this.skyEvent = null; this.skyCooldown = 440 + Math.floor(Math.random() * 240); }
+          }
+        } else if (e.type === 'yeti') {
+          if (e.t > 320) { this.skyEvent = null; this.skyCooldown = 440 + Math.floor(Math.random() * 240); }
+        }
+      } else if (!this.laneEvent && !this.bearEvent) {
+        if (this.skyCooldown > 0) this.skyCooldown--;
+        else {
+          const type = this.nextFromBag('skyBag', ['rudolph', 'sleigh', 'toboggan', 'yeti']);
+          if (type === 'rudolph') this.skyEvent = { type, x: -0.35, y: 0.14, t: 0, banner: this.getRudolphBanner() };
+          else if (type === 'sleigh') this.skyEvent = { type, x: 1.25, y: 0.21, t: 0 };
+          else if (type === 'toboggan') this.skyEvent = { type, x: -0.15, y: 0.23, t: 0, crashed: false, crashT: 0 };
+          else this.skyEvent = { type, x: 0.84, y: 0.22, t: 0 };
+        }
+      }
+
+      // 1999 Lane Distractions (Reindeer Knockout, White Rabbit, Santa-Hat Frog)
+      if (this.laneEvent) {
+        const d = this.laneEvent;
+        d.t++;
+        if (d.type === 'reindeer') {
+          if (d.knockedOut) {
+            d.koT++;
+            if (d.koT > 240) { this.laneEvent = null; this.laneCooldown = 680 + Math.floor(Math.random() * 340); }
+          } else {
+            if (d.t < 90) d.x += d.side * -0.015; // Strolls in from outer snowbank
+            else if (d.t === 150) d.pooped = true;
+            else if (d.t > 360) d.x += d.side * 0.018;
+            if (d.t > 460) { this.laneEvent = null; this.laneCooldown = 680 + Math.floor(Math.random() * 340); }
+          }
+        } else if (d.type === 'rabbit') {
+          d.x += d.dir * 0.016;
+          if (!d.pooped && Math.abs(d.x) < 0.25) d.pooped = true;
+          if (Math.abs(d.x) > 3.2) { this.laneEvent = null; this.laneCooldown = 620 + Math.floor(Math.random() * 320); }
+        } else if (d.type === 'frog') {
+          if (d.squished) {
+            d.squishT++;
+            if (d.squishT > 200) { this.laneEvent = null; this.laneCooldown = 620 + Math.floor(Math.random() * 320); }
+          } else {
+            d.x += d.dir * 0.012;
+            if (Math.abs(d.x) > 3.2) { this.laneEvent = null; this.laneCooldown = 620 + Math.floor(Math.random() * 320); }
+          }
+        }
+      } else if (!this.skyEvent && !this.bearEvent && gameState <= STATE.POWER) {
+        if (this.laneCooldown > 0) this.laneCooldown--;
+        else {
+          const type = this.nextFromBag('laneBag', ['reindeer', 'rabbit', 'frog']);
+          if (type === 'reindeer') {
+            const side = Math.random() < 0.5 ? -1 : 1;
+            this.laneEvent = { type, side, x: side * 3.4, z: 9.2, t: 0, pooped: false, knockedOut: false, koT: 0 };
+          } else if (type === 'rabbit') {
+            const dir = Math.random() < 0.5 ? 1 : -1;
+            this.laneEvent = { type, dir, x: -dir * 3.0, z: 7.4, t: 0, pooped: false };
+          } else {
+            const dir = Math.random() < 0.5 ? 1 : -1;
+            this.laneEvent = { type, dir, x: -dir * 3.0, z: 10.6, t: 0, squished: false, squishT: 0 };
+          }
+        }
+      }
+    }
+  };
+
+  // =========================================================================
+  // 8. PARTICLES, 3D CALLOUTS & SNOW
+  // =========================================================================
+  const particles = [];
+  const callouts = [];
+  const snowFlakes = Array.from({ length: 55 }, () => ({
+    x: Math.random(),
+    y: Math.random(),
+    r: 1.2 + Math.random() * 2.2,
+    vy: 0.0007 + Math.random() * 0.0014,
+    vx: (Math.random() - 0.5) * 0.0005
+  }));
+
+  function spawnParticles(x, y, z, color, count = 10, speed = 0.08) {
+    for (let i = 0; i < count; i++) {
+      particles.push({
+        x, y, z,
+        vx: (Math.random() - 0.5) * speed * 2,
+        vy: Math.random() * speed * 1.6,
+        vz: (Math.random() - 0.5) * speed * 2,
+        color,
+        life: 28 + Math.floor(Math.random() * 22),
+        size: 3 + Math.random() * 4
+      });
+    }
+  }
+
+  function spawnCallout(text, x, y, z, color = '#fde047') {
+    callouts.push({ text, x, y, z, color, life: 68, maxLife: 68 });
+  }
+
+  // =========================================================================
+  // 9. MECHANICAL PINSETTER & DECAPITATION (#1)
+  // =========================================================================
+  const pinsetter = {
+    active: false,
+    mode: 'partial', // 'partial' | 'full'
+    phase: 0,
+    clawDrop: 0,
+    liftY: 0,
+    sweepDrop: 0,
+    sweepZ: 14.4,
+    decapId: null,
+    decapPopped: false
+  };
+
+  function startPinsetter(mode) {
+    pinsetter.active = true;
+    pinsetter.mode = mode;
+    pinsetter.phase = 0;
+    pinsetter.clawDrop = 0;
+    pinsetter.liftY = 0;
+    pinsetter.sweepDrop = 0;
+    pinsetter.sweepZ = 14.4;
+    pinsetter.decapId = null;
+    pinsetter.decapPopped = false;
+
+    if (mode === 'partial' && gameSettings.gore !== 'off') {
+      const survivors = pins.filter(p => p.standing && !p.cleared && !p.decapitated);
+      const decapChance = gameSettings.gore === 'extra' ? 0.55 : 0.28;
+      if (survivors.length > 0 && Math.random() < decapChance) {
+        pinsetter.decapId = survivors[Math.floor(Math.random() * survivors.length)].id;
+      }
+    }
+    gameState = STATE.PINSETTER;
+    AudioSys.playClank();
+    updateControlsUI();
+  }
+
+  function updatePinsetter() {
+    const ps = pinsetter;
+    if (!ps.active) return;
+
+    if (ps.mode === 'partial') {
+      if (ps.phase === 0) {
+        ps.clawDrop = Math.min(1, ps.clawDrop + 0.035);
+        if (ps.clawDrop >= 1) {
+          AudioSys.playClank();
+          pins.forEach(p => { if (p.standing && !p.cleared) p.gag = 'grabbed'; });
+          ps.phase = 1;
+        }
+      } else if (ps.phase === 1) {
+        ps.liftY = Math.min(1.55, ps.liftY + 0.042);
+        ps.sweepDrop = Math.min(1, ps.sweepDrop + 0.055);
+        if (ps.liftY >= 1.55) ps.phase = 2;
+      } else if (ps.phase === 2) {
+        ps.sweepZ += 0.095;
+        for (const p of pins) {
+          if (!p.standing && !p.cleared && p.z < ps.sweepZ + 0.4) {
+            p.z = ps.sweepZ + 0.4;
+            if (p.z >= LANE.pitZ - 0.1) p.cleared = true;
+          }
+        }
+        if (ps.sweepZ >= LANE.pitZ + 0.2) {
+          pins.forEach(p => { if (!p.standing) p.cleared = true; });
+          ps.phase = 3;
+        }
+      } else if (ps.phase === 3) {
+        ps.sweepDrop = Math.max(0, ps.sweepDrop - 0.055);
+        ps.liftY = Math.max(0, ps.liftY - 0.042);
+        if (ps.liftY <= 0) {
+          ps.phase = 4;
+          AudioSys.playClank();
+        }
+      } else if (ps.phase === 4) {
+        ps.clawDrop = Math.max(0, ps.clawDrop - 0.032);
+        if (ps.decapId !== null) {
+          const victim = pins.find(p => p.id === ps.decapId);
+          if (victim && victim.standing) {
+            victim.headLiftY = (1 - ps.clawDrop) * 1.45;
+            if (!ps.decapPopped && ps.clawDrop < 0.62) {
+              ps.decapPopped = true;
+              victim.decapitated = true;
+              victim.gag = 'headless';
+              AudioSys.playPop();
+              spawnParticles(victim.x, 0.9, victim.z, '#ef4444', gameSettings.gore === 'extra' ? 18 : 10, 0.09);
+              spawnCallout('POP!!', victim.x, 1.35, victim.z, '#f87171');
+              triggerTaunt('HEY!! MY HEAD!!', victim.id, true);
+            }
+          }
+        }
+        if (ps.clawDrop <= 0) {
+          pins.forEach(p => { if (p.standing && p.gag === 'grabbed') p.gag = 'idle'; });
+          ps.active = false;
+          prepNextTurn();
+        }
+      }
+    } else {
+      // Full Rack Reset
+      if (ps.phase === 0) {
+        ps.sweepDrop = Math.min(1, ps.sweepDrop + 0.06);
+        if (ps.sweepDrop >= 1) ps.phase = 1;
+      } else if (ps.phase === 1) {
+        ps.sweepZ += 0.11;
+        for (const p of pins) {
+          if (!p.cleared && p.z < ps.sweepZ + 0.45) {
+            p.standing = false;
+            p.z = ps.sweepZ + 0.45;
+            if (p.z >= LANE.pitZ - 0.1) p.cleared = true;
+          }
+        }
+        if (ps.sweepZ >= LANE.pitZ + 0.25) {
+          createFreshPins();
+          ps.liftY = 1.65;
+          ps.clawDrop = 1;
+          ps.phase = 2;
+        }
+      } else if (ps.phase === 2) {
+        ps.sweepDrop = Math.max(0, ps.sweepDrop - 0.06);
+        ps.liftY = Math.max(0, ps.liftY - 0.055);
+        if (ps.liftY <= 0) {
+          AudioSys.playClank();
+          ps.phase = 3;
+        }
+      } else {
+        ps.clawDrop = Math.max(0, ps.clawDrop - 0.05);
+        if (ps.clawDrop <= 0) {
+          ps.active = false;
+          prepNextTurn();
+        }
+      }
+    }
+  }
+
+  // =========================================================================
+  // 10. TURN FLOW & CONTROLS UI
+  // =========================================================================
+  function updateControlsUI() {
+    const act = document.getElementById('actionBtn');
+    const bL = document.getElementById('btnLeft');
+    const bR = document.getElementById('btnRight');
+    const pill = document.getElementById('stepPill');
+
+    if (gameState === STATE.POSITION) {
+      act.textContent = 'LOCK POSITION';
+      act.disabled = false;
+      bL.textContent = '←';
+      bR.textContent = '→';
+      pill.textContent = '▶ 1. MOVE SANTA (←/→ or DRAG)  •  2. AIM & SPIN  •  3. POWER';
+    } else if (gameState === STATE.AIM) {
+      act.textContent = 'LOCK AIM';
+      act.disabled = false;
+      bL.textContent = '↶';
+      bR.textContent = '↷';
+      const spinPct = Math.round(Math.abs(spinVal) * 100);
+      const spinTxt = spinPct < 8 ? 'STRAIGHT' : (spinVal < 0 ? `HOOK L ${spinPct}%` : `HOOK R ${spinPct}%`);
+      pill.textContent = `1. POS  •  ▶ 2. AIM & SPIN (${spinTxt})  •  3. POWER`;
+    } else if (gameState === STATE.POWER) {
+      act.textContent = 'BOWL!!';
+      act.disabled = false;
+      bL.textContent = '↶';
+      bR.textContent = '↷';
+      const spinPct = Math.round(Math.abs(spinVal) * 100);
+      const spinTxt = spinPct < 8 ? 'STRAIGHT' : (spinVal < 0 ? `L ${spinPct}%` : `R ${spinPct}%`);
+      pill.textContent = `1. POS  •  2. AIM  •  ▶ 3. POWER (SPIN: ${spinTxt})`;
+    } else if (gameState === STATE.GAMEOVER) {
+      act.textContent = 'PLAY AGAIN';
+      act.disabled = false;
+      bL.textContent = '←';
+      bR.textContent = '→';
+      pill.textContent = `MATCH OVER • FINAL SCORE: ${getTotalScore()}`;
+    } else {
+      act.textContent = gameState === STATE.PINSETTER ? 'RESETTING...' : 'ROLLING...';
+      act.disabled = true;
+      pill.textContent = 'WATCH THE ELVES!';
+    }
+  }
+
+  function prepNextTurn() {
+    AudioSys.stopRollSound();
+    ball.active = false;
+    ball.trail = [];
+    spinVal = 0;
+    aimVal = 0;
+    powerVal = 0.55;
+    throwAnim = 0;
+    gameState = STATE.POSITION;
+    updateControlsUI();
+  }
+
+  function launchBall() {
+    ball.active = true;
+    ball.x = santaX;
+    ball.y = 0.24;
+    ball.z = 0.35;
+    const speed = 0.26 + powerVal * 0.24;
+    ball.vz = speed;
+    ball.vx = aimVal * 0.088;
+    ball.spin = spinVal;
+    ball.rot = 0;
+    ball.inGutter = false;
+    ball.gutterSide = 0;
+    ball.trail = [];
+    gameState = STATE.ROLLING;
+
+    // Elves facing Santa panic and scream!
+    pins.forEach(p => {
+      p.knockedThisThrow = false;
+      if (p.standing && !p.cleared && p.facingSanta) {
+        p.gag = 'scream';
+        p.gagTimer = 95;
+      }
+    });
+
+    AudioSys.playThrow();
+    AudioSys.startRollSound();
+    haptic(24);
+    updateControlsUI();
+  }
+
+  function evaluateThrowResult() {
+    const knocked = pins.filter(p => p.knockedThisThrow).length;
+    const survivors = pins.filter(p => p.standing && !p.cleared && !p.snatched);
+    const isGutter = ball.inGutter && knocked === 0;
+
+    rolls.push(knocked);
+    roundCounter++;
+
+    if (isGutter) gutterStreak++;
+    else gutterStreak = 0;
+
+    const isStrike = (ballInFrame === 0 && knocked === 10) ||
+                     (frameIndex === 9 && survivors.length === 0 && knocked === 10);
+    const isSpare = !isStrike && survivors.length === 0;
+
+    if (isStrike) {
+      strikeStreak++;
+      AudioSys.playStrike();
+      spawnCallout(strikeStreak >= 3 ? 'TURKEY!!' : 'STRIKE!!', 0, 1.3, 15.8, '#fde047');
+      ComedyDirector.nudgeOnDrama();
+    } else if (isSpare) {
+      strikeStreak = 0;
+      AudioSys.playCrowdCheer(false);
+      spawnCallout('SPARE!!', 0, 1.3, 15.8, '#4ade80');
+    } else {
+      strikeStreak = 0;
+      const crude = gameSettings.crudeness;
+      if (isGutter) {
+        AudioSys.playGutter();
+        if (crude !== 'tame' && (gutterStreak >= 2 || (crude === 'uncensored' && Math.random() < 0.5)) && survivors.length) {
+          survivors.forEach(p => { p.gag = 'moon'; p.gagTimer = 260; p.facingSanta = false; });
+          AudioSys.playMoon();
+          triggerTaunt("Hey, Santa... Who's your daddy?", survivors[0].id, true);
+        } else {
+          const gLine = crude === 'tame' ? 'GUTTER BAAAAAALL!!' : TAUNTS_GUTTER[Math.floor(Math.random() * TAUNTS_GUTTER.length)];
+          triggerTaunt(gLine, null, true);
+        }
+      } else if (survivors.length === 1) {
+        if (crude === 'tame') {
+          survivors[0].gag = 'dance';
+          survivors[0].gagTimer = 240;
+          triggerTaunt('Missed me, Santa!', survivors[0].id, true);
+        } else {
+          survivors[0].gag = 'bird';
+          survivors[0].gagTimer = 240;
+          triggerTaunt(TAUNTS_BIRD[Math.floor(Math.random() * TAUNTS_BIRD.length)], survivors[0].id, true);
+        }
+      } else if (survivors.length === 3 && crude !== 'tame') {
+        survivors[0].gag = 'fart';
+        survivors[0].gagTimer = 240;
+        survivors[1].gag = 'barf';
+        survivors[1].gagTimer = 240;
+        survivors[2].gag = 'barf';
+        survivors[2].gagTimer = 240;
+        AudioSys.playFart();
+        triggerTaunt('Hey, Elliott farted!!', survivors[1].id, true);
+      } else if (ballInFrame === 0 && knocked < 6 && survivors.length) {
+        triggerTaunt(crude === 'tame' ? 'Nice try, Kris Kringle!' : 'Is that all the balls you got, Santa?', survivors[0].id, false);
+      }
+    }
+
+    // Polar Bear Snatch trigger on strike streaks or every few rounds
+    if ((strikeStreak >= 2 || (roundCounter % 4 === 0 && Math.random() < 0.45)) && survivors.length > 0) {
+      ComedyDirector.triggerBearSnatch();
+    }
+
+    // Advance 10-Frame USBC State Machine
+    if (frameIndex < 9) {
+      if (ballInFrame === 0 && survivors.length > 0) {
+        ballInFrame = 1;
+        startPinsetter('partial');
+      } else {
+        frameIndex++;
+        ballInFrame = 0;
+        startPinsetter('full');
+      }
+    } else {
+      // 10th Frame rules
+      const f10Start = rolls.length - (ballInFrame + 1);
+      const r1 = rolls[f10Start];
+      const r2 = rolls[f10Start + 1];
+      if (ballInFrame === 0) {
+        ballInFrame = 1;
+        startPinsetter(survivors.length === 0 ? 'full' : 'partial');
+      } else if (ballInFrame === 1) {
+        const earnedThird = (r1 === 10) || (r1 + r2 === 10);
+        if (earnedThird) {
+          ballInFrame = 2;
+          startPinsetter(survivors.length === 0 ? 'full' : 'partial');
+        } else {
+          finishMatch();
+        }
+      } else {
+        finishMatch();
+      }
+    }
+  }
+
+  function finishMatch() {
+    gameState = STATE.GAMEOVER;
+    AudioSys.stopRollSound();
+    updateControlsUI();
+    pendingScoreSave = getTotalScore();
+    setTimeout(() => {
+      renderLeaderboard(pendingScoreSave);
+      document.getElementById('lbModal').classList.add('open');
+    }, 850);
+  }
+
+  function resetMatch() {
+    AudioSys.stopRollSound();
+    frameIndex = 0;
+    ballInFrame = 0;
+    rolls = [];
+    strikeStreak = 0;
+    gutterStreak = 0;
+    roundCounter = 0;
+    santaX = 0;
+    activeTaunt = null;
+    tauntCooldown = 90;
+    pinsetter.active = false;
+    ComedyDirector.skyEvent = null;
+    ComedyDirector.laneEvent = null;
+    ComedyDirector.bearEvent = null;
+    createFreshPins();
+    prepNextTurn();
+  }
+
+  function handlePrimaryAction() {
+    if (gameSettings.splashOpen) return;
+    AudioSys.init();
+    if (gameState === STATE.POSITION) {
+      gameState = STATE.AIM;
+      haptic(12);
+      updateControlsUI();
+    } else if (gameState === STATE.AIM) {
+      gameState = STATE.POWER;
+      haptic(12);
+      updateControlsUI();
+    } else if (gameState === STATE.POWER) {
+      gameState = STATE.THROWING;
+      throwAnim = 0;
+      haptic(18);
+      updateControlsUI();
+    } else if (gameState === STATE.GAMEOVER) {
+      resetMatch();
+    }
+  }
+
+  // =========================================================================
+  // 11. FIXED-60HZ UPDATE LOOP
+  // =========================================================================
+  function update() {
+    tick++;
+    if (hitStopTimer > 0) { hitStopTimer--; return; }
+    if (shakeTimer > 0) shakeTimer--;
+
+    // Snowfall
+    for (const s of snowFlakes) {
+      s.y += s.vy;
+      s.x += s.vx;
+      if (s.y > 1) { s.y = -0.02; s.x = Math.random(); }
+      if (s.x < 0) s.x = 1;
+      if (s.x > 1) s.x = 0;
+    }
+
+    // Speech Bubble Timer (5s visible + 1s fade, 5s cooldown)
+    if (activeTaunt) {
+      if (activeTaunt.timer > 0) activeTaunt.timer--;
+      else if (activeTaunt.fade > 0) activeTaunt.fade--;
+      else activeTaunt = null;
+    } else if (tauntCooldown > 0) {
+      tauntCooldown--;
+    } else if (!gameSettings.splashOpen && gameState <= STATE.POWER && Math.random() < 0.008) {
+      const pool = gameSettings.crudeness === 'tame' ? TAUNTS_TAME : TAUNTS_IDLE;
+      triggerTaunt(pool[Math.floor(Math.random() * pool.length)], null, false);
+    }
+
+    // Hold-to-slide mobile & keyboard nudging
+    if (!gameSettings.splashOpen && holdDir !== 0) {
+      if (gameState === STATE.POSITION) {
+        santaX = Math.max(-LANE.halfW + 0.18, Math.min(LANE.halfW - 0.18, santaX + holdDir * 0.032));
+      } else if (gameState === STATE.AIM || gameState === STATE.POWER) {
+        spinVal = Math.max(-1, Math.min(1, spinVal + holdDir * 0.028));
+        updateControlsUI();
+      }
+    }
+
+    // Meters (Steadier, readable speeds)
+    if (!gameSettings.splashOpen) {
+      if (gameState === STATE.AIM) {
+        aimVal += 0.015 * aimDir;
+        if (aimVal > 1) { aimVal = 1; aimDir = -1; }
+        if (aimVal < -1) { aimVal = -1; aimDir = 1; }
+      } else if (gameState === STATE.POWER) {
+        powerVal += 0.014 * powerDir;
+        if (powerVal > 1) { powerVal = 1; powerDir = -1; }
+        if (powerVal < 0.08) { powerVal = 0.08; powerDir = 1; }
+      } else if (gameState === STATE.THROWING) {
+        throwAnim++;
+        if (throwAnim >= 24) launchBall();
+      }
+    }
+
+    // Comedy Director
+    ComedyDirector.update();
+
+    // Ball Rolling + 2-Stage Late-Break Hook Physics
+    if (ball.active) {
+      // Front oil skid -> late dry-ice break after z > 6.5
+      if (!ball.inGutter && ball.z > 6.5) {
+        const breakForce = ((ball.z - 6.5) / 10) * ball.spin * 0.0046;
+        ball.vx += breakForce;
+      }
+      ball.x += ball.vx;
+      ball.z += ball.vz;
+      ball.rot += ball.vz * 1.4;
+
+      // Trail
+      ball.trail.push({ x: ball.x, z: ball.z });
+      if (ball.trail.length > 16) ball.trail.shift();
+
+      // Gutter check
+      if (!ball.inGutter && Math.abs(ball.x) > LANE.halfW) {
+        ball.inGutter = true;
+        ball.gutterSide = Math.sign(ball.x);
+        ball.vx = 0;
+        ball.x = ball.gutterSide * (LANE.halfW + LANE.gutterW * 0.55);
+      }
+
+      // Lane Distraction Collisions
+      const d = ComedyDirector.laneEvent;
+      if (d) {
+        // Reindeer Gutterball Knockout!
+        if (d.type === 'reindeer' && !d.knockedOut && ball.inGutter && ball.gutterSide === d.side && Math.abs(ball.z - d.z) < 0.8) {
+          d.knockedOut = true;
+          d.koT = 0;
+          AudioSys.playBonk();
+          haptic(35);
+          shakeTimer = 10; shakeAmp = 6;
+          spawnParticles(d.x, 0.9, d.z, '#fde047', 16, 0.11);
+          spawnCallout('BONK!!', d.x, 1.4, d.z, '#fde047');
+        }
+        // Santa-Hat Frog Squish!
+        if (d.type === 'frog' && !d.squished && Math.hypot(ball.x - d.x, ball.z - d.z) < 0.48) {
+          if (gameSettings.gore === 'off') {
+            d.x += d.dir * 2.5;
+            spawnCallout('HOP!!', d.x, 0.8, d.z, '#4ade80');
+          } else {
+            d.squished = true;
+            d.squishT = 0;
+            AudioSys.playSquish();
+            haptic(20);
+            spawnParticles(d.x, 0.2, d.z, '#4ade80', 12, 0.09);
+            spawnCallout('SQUISH!!', d.x, 0.8, d.z, '#4ade80');
+          }
+        }
+      }
+
+      // Pin Collisions & Late-Frame Last-Second Dodge
+      if (!ball.inGutter && ball.z > LANE.headPinZ - 1.2) {
+        let hitCountThisTick = 0;
+        for (const p of pins) {
+          if (!p.standing || p.cleared || p.snatched) continue;
+          const dx = p.x - ball.x;
+          const dz = p.z - ball.z;
+          const dist = Math.hypot(dx, dz);
+
+          // Frustrating 1999 Last-Second Dodge in frames 8-10
+          if (frameIndex >= 7 && dist < 1.1 && dist > 0.65 && Math.random() < 0.008) {
+            p.x += (dx >= 0 ? 0.55 : -0.55);
+            spawnCallout('DODGE!', p.x, 1.1, p.z, '#38bdf8');
+          }
+
+          // Near-miss bird flip
+          if (dist >= 0.42 && dist < 0.62 && ball.z > p.z && p.gag === 'scream') {
+            p.gag = gameSettings.crudeness === 'tame' ? 'dance' : 'bird';
+            p.gagTimer = 160;
+            spawnCallout('CLOSE!', p.x, 1.0, p.z, '#fb923c');
+          }
+
+          if (dist < 0.42) {
+            p.standing = false;
+            p.knockedThisThrow = true;
+            p.bruised = gameSettings.gore !== 'off';
+            p.pantsDown = gameSettings.crudeness !== 'tame' && Math.random() < (gameSettings.crudeness === 'uncensored' ? 0.58 : 0.38);
+            const nx = dx / (dist || 1);
+            const nz = dz / (dist || 1);
+            p.vx = nx * 0.16 + ball.vx * 0.5 + (Math.random() - 0.5) * 0.06;
+            p.vz = Math.max(0.12, nz * 0.16 + ball.vz * 0.48);
+            p.vy = 0.09 + Math.random() * 0.06;
+            p.vtilt = (Math.random() < 0.5 ? -1 : 1) * (0.14 + Math.random() * 0.14);
+            ball.vx -= nx * 0.015;
+            ball.vz *= 0.94;
+            hitCountThisTick++;
+            spawnParticles(p.x, 0.5, p.z, '#fef08a', 7, 0.08);
+          }
+        }
+        if (hitCountThisTick > 0) {
+          AudioSys.playPinHit(hitCountThisTick >= 2);
+          haptic(hitCountThisTick >= 2 ? 28 : 14);
+          shakeTimer = hitCountThisTick >= 2 ? 9 : 5;
+          shakeAmp = hitCountThisTick >= 2 ? 5.5 : 3;
+          if (hitCountThisTick >= 3) {
+            hitStopTimer = 3;
+            spawnCallout('POCKET!!', ball.x, 1.1, ball.z, '#fde047');
+          }
+        }
+      }
+
+      if (ball.z > LANE.pitZ) {
+        ball.active = false;
+        AudioSys.stopRollSound();
+      }
+    }
+
+    if (ball.active) {
+      AudioSys.updateRollSound(Math.hypot(ball.vx, ball.vz), ball.inGutter);
+    } else {
+      AudioSys.stopRollSound();
+    }
+
+    // Knocked-Down Pin Physics + Chain Reaction + Pile-Up
+    for (const p of pins) {
+      if (p.cleared || p.snatched) continue;
+      if (p.gagTimer > 0 && p.gag !== 'sign' && p.gag !== 'headless') {
+        p.gagTimer--;
+        if (p.gagTimer <= 0) { p.gag = 'idle'; p.facingSanta = true; }
+      }
+      if (!p.standing) {
+        p.x += p.vx;
+        p.z += p.vz;
+        p.y += p.vy;
+        p.vy -= 0.012;
+        if (p.y < 0) { p.y = 0; p.vy = -p.vy * 0.28; }
+        p.vx *= 0.92;
+        p.vz *= 0.92;
+        p.tilt += p.vtilt;
+        p.vtilt *= 0.92;
+        if (p.z > LANE.pitZ - 0.25) { p.z = LANE.pitZ - 0.25; p.vz *= -0.2; }
+
+        // Chain reaction into standing elves
+        if (Math.hypot(p.vx, p.vz) > 0.045) {
+          for (const o of pins) {
+            if (o.id === p.id || !o.standing || o.cleared || o.snatched) continue;
+            const d = Math.hypot(o.x - p.x, o.z - p.z);
+            if (d < 0.44) {
+              o.standing = false;
+              o.knockedThisThrow = true;
+              o.bruised = gameSettings.gore !== 'off';
+              o.pantsDown = gameSettings.crudeness !== 'tame' && Math.random() < 0.35;
+              o.vx = (o.x - p.x) * 0.28 + p.vx * 0.6;
+              o.vz = Math.max(0.08, (o.z - p.z) * 0.28 + p.vz * 0.6);
+              o.vy = 0.07;
+              o.vtilt = (Math.random() < 0.5 ? -1 : 1) * 0.16;
+              AudioSys.playPinHit(false);
+            }
+          }
+        }
+      }
+    }
+
+    // State Transitions after Roll
+    if (gameState === STATE.ROLLING && !ball.active) {
+      gameState = STATE.SETTLING;
+      settleTimer = 64;
+    } else if (gameState === STATE.SETTLING) {
+      settleTimer--;
+      if (settleTimer <= 0) evaluateThrowResult();
+    } else if (gameState === STATE.PINSETTER) {
+      updatePinsetter();
+    }
+
+    // Particles & Callouts
+    for (let i = particles.length - 1; i >= 0; i--) {
+      const pt = particles[i];
+      pt.x += pt.vx; pt.y += pt.vy; pt.z += pt.vz;
+      pt.vy -= 0.008;
+      pt.life--;
+      if (pt.life <= 0) particles.splice(i, 1);
+    }
+    for (let i = callouts.length - 1; i >= 0; i--) {
+      const c = callouts[i];
+      c.y += 0.012;
+      c.life--;
+      if (c.life <= 0) callouts.splice(i, 1);
+    }
+  }
+
+  // =========================================================================
+  // 12. RENDERING: NORTH POLE SCENE, ELVES, SANTA, PINSETTER & HUD
+  // =========================================================================
+  function drawSkyAndMountains(vp, isPinCam) {
+    const horizonY = vp.y + vp.h * (isPinCam ? 0.36 : 0.26);
+
+    // Twilight North Pole Sky
+    const skyG = ctx.createLinearGradient(vp.x, vp.y, vp.x, horizonY);
+    skyG.addColorStop(0, '#091a38');
+    skyG.addColorStop(0.55, '#193b6b');
+    skyG.addColorStop(1, '#6ba4d9');
+    ctx.fillStyle = skyG;
+    ctx.fillRect(vp.x, vp.y, vp.w, horizonY - vp.y + 4);
+
+    // Aurora Borealis Ribbons
+    ctx.save();
+    ctx.globalAlpha = 0.22;
+    ctx.strokeStyle = '#34d399';
+    ctx.lineWidth = 14;
+    ctx.beginPath();
+    for (let i = 0; i <= 10; i++) {
+      const ax = vp.x + (vp.w * i) / 10;
+      const ay = vp.y + vp.h * 0.1 + Math.sin(tick * 0.015 + i * 0.8) * 12;
+      if (i === 0) ctx.moveTo(ax, ay); else ctx.lineTo(ax, ay);
+    }
+    ctx.stroke();
+    ctx.restore();
+
+    // Twinkling Stars
+    ctx.fillStyle = '#fef9c3';
+    for (let i = 0; i < 16; i++) {
+      const sx = vp.x + ((i * 97) % 100) / 100 * vp.w;
+      const sy = vp.y + ((i * 53) % 100) / 100 * (horizonY - vp.y) * 0.65;
+      const tw = 0.4 + 0.6 * Math.abs(Math.sin(tick * 0.04 + i));
+      ctx.globalAlpha = tw;
+      ctx.fillRect(sx, sy, 2, 2);
+    }
+    ctx.globalAlpha = 1;
+
+    // Snow-Capped Mountains
+    ctx.fillStyle = '#476b9e';
+    ctx.beginPath();
+    ctx.moveTo(vp.x, horizonY);
+    ctx.lineTo(vp.x + vp.w * 0.16, horizonY - vp.h * 0.15);
+    ctx.lineTo(vp.x + vp.w * 0.34, horizonY);
+    ctx.lineTo(vp.x + vp.w * 0.55, horizonY - vp.h * 0.17);
+    ctx.lineTo(vp.x + vp.w * 0.78, horizonY);
+    ctx.lineTo(vp.x + vp.w * 0.92, horizonY - vp.h * 0.13);
+    ctx.lineTo(vp.x + vp.w, horizonY);
+    ctx.closePath();
+    ctx.fill();
+
+    // Snowy Ground
+    const snowG = ctx.createLinearGradient(vp.x, horizonY, vp.x, vp.y + vp.h);
+    snowG.addColorStop(0, '#dbeafe');
+    snowG.addColorStop(1, '#f8fafc');
+    ctx.fillStyle = snowG;
+    ctx.fillRect(vp.x, horizonY, vp.w, vp.y + vp.h - horizonY);
+
+    // Background Sky Spectacles (Alley Viewport)
+    if (!isPinCam && ComedyDirector.skyEvent) {
+      const e = ComedyDirector.skyEvent;
+      const ex = vp.x + e.x * vp.w;
+      const ey = vp.y + e.y * vp.h;
+      ctx.save();
+      if (e.type === 'rudolph') {
+        const bob = Math.sin(e.t * 0.08) * 6;
+        // Banner behind Rudolph
+        ctx.fillStyle = '#fef08a';
+        ctx.strokeStyle = '#991b1b';
+        ctx.lineWidth = 2;
+        ctx.fillRect(ex - 155, ey + bob - 11, 130, 22);
+        ctx.strokeRect(ex - 155, ey + bob - 11, 130, 22);
+        ctx.fillStyle = '#991b1b';
+        ctx.font = '900 10px Trebuchet MS';
+        ctx.textAlign = 'center';
+        ctx.fillText(e.banner, ex - 90, ey + bob + 4);
+        // Rudolph body + glowing red nose
+        ctx.fillStyle = '#78350f';
+        ctx.fillRect(ex - 14, ey + bob - 6, 26, 12);
+        ctx.beginPath(); ctx.arc(ex + 14, ey + bob - 7, 7, 0, Math.PI * 2); ctx.fill();
+        ctx.fillStyle = '#ef4444';
+        ctx.beginPath(); ctx.arc(ex + 22, ey + bob - 6, 4.5, 0, Math.PI * 2); ctx.fill();
+      } else if (e.type === 'sleigh') {
+        // Runaway Sleigh + 2 chasing elves
+        ctx.fillStyle = '#b91c1c';
+        ctx.fillRect(ex - 22, ey - 10, 40, 14);
+        ctx.strokeStyle = '#fde047';
+        ctx.lineWidth = 2;
+        ctx.beginPath(); ctx.moveTo(ex - 26, ey + 6); ctx.lineTo(ex + 22, ey + 6); ctx.stroke();
+        // Chasing elves
+        for (let k = 0; k < 2; k++) {
+          const cx = ex + 42 + k * 24;
+          const hop = Math.abs(Math.sin(e.t * 0.18 + k)) * 6;
+          ctx.fillStyle = '#15803d';
+          ctx.fillRect(cx - 4, ey - 6 - hop, 8, 12);
+          ctx.fillStyle = '#dc2626';
+          ctx.beginPath(); ctx.arc(cx, ey - 10 - hop, 4, 0, Math.PI * 2); ctx.fill();
+        }
+      } else if (e.type === 'toboggan') {
+        if (!e.crashed) {
+          ctx.fillStyle = '#92400e';
+          ctx.fillRect(ex - 16, ey + 4, 32, 5);
+          ctx.fillStyle = '#15803d';
+          ctx.fillRect(ex - 5, ey - 8, 10, 12);
+        } else {
+          // Snow poof!
+          ctx.fillStyle = '#ffffff';
+          ctx.beginPath();
+          ctx.arc(ex, ey, 16 + Math.sin(e.crashT * 0.2) * 3, 0, Math.PI * 2);
+          ctx.fill();
+          ctx.fillStyle = '#991b1b';
+          ctx.font = '900 10px Trebuchet MS';
+          ctx.textAlign = 'center';
+          ctx.fillText('WIPEOUT!', ex, ey - 18);
+        }
+      } else if (e.type === 'yeti') {
+        const peek = Math.sin(Math.min(1, e.t / 70) * Math.PI * 0.5);
+        ctx.fillStyle = '#e2e8f0';
+        ctx.beginPath();
+        ctx.arc(ex, ey - peek * 12, 14, 0, Math.PI * 2);
+        ctx.fill();
+        ctx.fillStyle = '#0f172a';
+        ctx.fillRect(ex - 5, ey - peek * 12 - 3, 3, 3);
+        ctx.fillRect(ex + 2, ey - peek * 12 - 3, 3, 3);
+      }
+      ctx.restore();
+    }
+
+    // Dark Ice Cave / Pinsetter Archway
+    const caveL = projectToVP(-LANE.halfW - 0.55, 0, LANE.pitZ - 0.3, vp, isPinCam ? 'pin' : 'alley');
+    const caveR = projectToVP(LANE.halfW + 0.55, 0, LANE.pitZ - 0.3, vp, isPinCam ? 'pin' : 'alley');
+    const caveH = (caveR.x - caveL.x) * (isPinCam ? 0.62 : 0.56);
+    ctx.fillStyle = '#060a14';
+    ctx.beginPath();
+    ctx.moveTo(caveL.x, caveL.y);
+    ctx.lineTo(caveL.x, caveL.y - caveH * 0.72);
+    ctx.quadraticCurveTo((caveL.x + caveR.x) * 0.5, caveL.y - caveH * 1.18, caveR.x, caveR.y - caveH * 0.72);
+    ctx.lineTo(caveR.x, caveR.y);
+    ctx.closePath();
+    ctx.fill();
+
+    // Wooden North Pole Lodge Trim + Twinkling Lights
+    ctx.strokeStyle = '#78350f';
+    ctx.lineWidth = isPinCam ? 6 : 3;
+    ctx.stroke();
+    const bulbColors = ['#ef4444', '#22c55e', '#facc15', '#38bdf8'];
+    for (let i = 0; i < 8; i++) {
+      const t = (i + 0.5) / 8;
+      const bx = caveL.x + (caveR.x - caveL.x) * t;
+      const by = caveL.y - caveH * (0.72 + Math.sin(t * Math.PI) * 0.25);
+      ctx.fillStyle = bulbColors[(i + Math.floor(tick / 20)) % bulbColors.length];
+      ctx.beginPath();
+      ctx.arc(bx, by, isPinCam ? 4 : 2.2, 0, Math.PI * 2);
+      ctx.fill();
+    }
+  }
+
+  function drawAlleyLane(vp, mode) {
+    const zNear = mode === 'alley' ? -0.4 : 13.6;
+    const zFar = LANE.pitZ;
+
+    // Gutters
+    const gl1 = projectToVP(-LANE.halfW - LANE.gutterW, 0, zNear, vp, mode);
+    const gl2 = projectToVP(-LANE.halfW, 0, zNear, vp, mode);
+    const gl3 = projectToVP(-LANE.halfW, 0, zFar, vp, mode);
+    const gl4 = projectToVP(-LANE.halfW - LANE.gutterW, 0, zFar, vp, mode);
+    drawQuad3D(gl1, gl2, gl3, gl4, '#1e3a5f');
+
+    const gr1 = projectToVP(LANE.halfW, 0, zNear, vp, mode);
+    const gr2 = projectToVP(LANE.halfW + LANE.gutterW, 0, zNear, vp, mode);
+    const gr3 = projectToVP(LANE.halfW + LANE.gutterW, 0, zFar, vp, mode);
+    const gr4 = projectToVP(LANE.halfW, 0, zFar, vp, mode);
+    drawQuad3D(gr1, gr2, gr3, gr4, '#1e3a5f');
+
+    // Glossy Icy Lane Surface
+    const l1 = projectToVP(-LANE.halfW, 0, zNear, vp, mode);
+    const l2 = projectToVP(LANE.halfW, 0, zNear, vp, mode);
+    const l3 = projectToVP(LANE.halfW, 0, zFar, vp, mode);
+    const l4 = projectToVP(-LANE.halfW, 0, zFar, vp, mode);
+    const laneG = ctx.createLinearGradient(l1.x, l1.y, l2.x, l2.y);
+    laneG.addColorStop(0, '#38bdf8');
+    laneG.addColorStop(0.5, '#e0f2fe');
+    laneG.addColorStop(1, '#38bdf8');
+    drawQuad3D(l1, l2, l3, l4, laneG, '#0284c7');
+
+    // 1999 Classic Aim Chevrons & Curved Hook Trajectory Preview (Alley only)
+    if (mode === 'alley') {
+      // Foul Line
+      const fL = projectToVP(-LANE.halfW, 0, 1.0, vp, mode);
+      const fR = projectToVP(LANE.halfW, 0, 1.0, vp, mode);
+      ctx.strokeStyle = '#dc2626';
+      ctx.lineWidth = 2.5;
+      ctx.beginPath(); ctx.moveTo(fL.x, fL.y); ctx.lineTo(fR.x, fR.y); ctx.stroke();
+
+      // 11 Red/Orange Aim Chevrons
+      for (let i = -5; i <= 5; i++) {
+        const cx = (i / 5) * (LANE.halfW * 0.85);
+        const cp = projectToVP(cx, 0, 3.6, vp, mode);
+        const active = (gameState === STATE.AIM || gameState === STATE.POWER) && Math.abs(aimVal - i / 5) < 0.14;
+        ctx.fillStyle = active ? '#facc15' : '#991b1b';
+        ctx.beginPath();
+        ctx.moveTo(cp.x, cp.y - 8);
+        ctx.lineTo(cp.x - 5, cp.y + 4);
+        ctx.lineTo(cp.x + 5, cp.y + 4);
+        ctx.closePath();
+        ctx.fill();
+      }
+
+      // Live Curved Dotted Hook Trajectory Preview
+      if (gameState === STATE.AIM || gameState === STATE.POWER) {
+        let tx = santaX;
+        let tz = 0.5;
+        let tvx = aimVal * 0.088;
+        const tvz = 0.36;
+        ctx.save();
+        for (let step = 0; step < 34; step++) {
+          if (tz > 6.5) tvx += ((tz - 6.5) / 10) * spinVal * 0.0046;
+          tx += tvx;
+          tz += tvz;
+          if (tz > LANE.headPinZ) break;
+          if (step % 2 === 0) {
+            const tp = projectToVP(tx, 0.05, tz, vp, mode);
+            ctx.fillStyle = Math.abs(spinVal) > 0.12 ? '#38bdf8' : '#fde047';
+            ctx.beginPath();
+            ctx.arc(tp.x, tp.y, Math.max(2, tp.s * 0.055), 0, Math.PI * 2);
+            ctx.fill();
+          }
+        }
+        ctx.restore();
+      }
+
+      // Lane Distractions (Reindeer, White Rabbit, Santa-Hat Frog)
+      const d = ComedyDirector.laneEvent;
+      if (d) {
+        const dp = projectToVP(d.x, 0, d.z, vp, mode);
+        const ds = dp.s * 0.34;
+        ctx.save();
+        ctx.translate(dp.x, dp.y);
+        if (d.type === 'reindeer') {
+          if (d.knockedOut) ctx.rotate(Math.PI * 0.5);
+          ctx.fillStyle = '#78350f';
+          ctx.fillRect(-ds * 0.65, -ds * 0.9, ds * 1.3, ds * 0.52);
+          ctx.fillRect(-ds * 0.55, -ds * 0.4, ds * 0.18, ds * 0.45);
+          ctx.fillRect(ds * 0.35, -ds * 0.4, ds * 0.18, ds * 0.45);
+          ctx.beginPath(); ctx.arc(d.side * -ds * 0.65, -ds * 1.05, ds * 0.28, 0, Math.PI * 2); ctx.fill();
+          if (d.pooped && !d.knockedOut) {
+            ctx.fillStyle = '#451a03';
+            ctx.beginPath(); ctx.arc(d.side * ds * 0.72, -ds * 0.08, ds * 0.14, 0, Math.PI * 2); ctx.fill();
+          }
+        } else if (d.type === 'rabbit') {
+          const hop = Math.abs(Math.sin(d.t * 0.2)) * ds * 0.35;
+          ctx.fillStyle = '#ffffff';
+          ctx.beginPath(); ctx.ellipse(0, -ds * 0.28 - hop, ds * 0.34, ds * 0.24, 0, 0, Math.PI * 2); ctx.fill();
+          ctx.fillRect(-ds * 0.12, -ds * 0.72 - hop, ds * 0.1, ds * 0.35);
+          ctx.fillRect(ds * 0.05, -ds * 0.72 - hop, ds * 0.1, ds * 0.35);
+        } else if (d.type === 'frog') {
+          if (d.squished) {
+            ctx.fillStyle = '#22c55e';
+            ctx.beginPath(); ctx.ellipse(0, -2, ds * 0.55, ds * 0.12, 0, 0, Math.PI * 2); ctx.fill();
+          } else {
+            const hop = Math.abs(Math.sin(d.t * 0.16)) * ds * 0.32;
+            ctx.fillStyle = '#16a34a';
+            ctx.beginPath(); ctx.ellipse(0, -ds * 0.22 - hop, ds * 0.32, ds * 0.22, 0, 0, Math.PI * 2); ctx.fill();
+            // Tiny Santa Hat on frog
+            ctx.fillStyle = '#dc2626';
+            ctx.beginPath();
+            ctx.moveTo(-ds * 0.2, -ds * 0.38 - hop);
+            ctx.lineTo(ds * 0.2, -ds * 0.38 - hop);
+            ctx.lineTo(0, -ds * 0.72 - hop);
+            ctx.closePath();
+            ctx.fill();
+          }
+        }
+        ctx.restore();
+      }
+    }
+  }
+
+  function drawElf(pin, vp, mode) {
+    if (pin.cleared || pin.snatched) return;
+
+    const liftOffset = (pinsetter.active && pin.standing) ? pinsetter.liftY : 0;
+    const fartHop = (pin.gag === 'fart') ? Math.abs(Math.sin(tick * 0.12)) * 0.55 : 0;
+    const danceBob = (pin.gag === 'dance') ? Math.abs(Math.sin(tick * 0.11 + pin.wobblePhase)) * 0.16 : 0;
+    const p = projectToVP(pin.x, pin.y + liftOffset + fartHop + danceBob, pin.z, vp, mode);
+    const s = p.s * 0.34;
+    if (s < 3) return;
+
+    ctx.save();
+    ctx.translate(p.x, p.y);
+
+    // Shadow on ice
+    if (pin.standing && liftOffset < 0.2) {
+      ctx.fillStyle = 'rgba(15, 23, 42, 0.26)';
+      ctx.beginPath();
+      ctx.ellipse(0, 0, s * 0.55, s * 0.16, 0, 0, Math.PI * 2);
+      ctx.fill();
+    }
+
+    if (!pin.standing) {
+      ctx.rotate(pin.tilt);
+    } else {
+      const sway = Math.sin(tick * 0.035 + pin.wobblePhase) * 0.045 * pin.drunkLevel;
+      ctx.rotate(sway);
+    }
+
+    // Curled Jingle-Bell Shoes
+    const kick = pin.gag === 'grabbed' ? Math.sin(tick * 0.24 + pin.id) * s * 0.18 : 0;
+    ctx.fillStyle = '#d97706';
+    ctx.beginPath();
+    ctx.ellipse(-s * 0.26, -s * 0.08 + kick, s * 0.22, s * 0.12, 0, 0, Math.PI * 2);
+    ctx.ellipse(s * 0.26, -s * 0.08 - kick, s * 0.22, s * 0.12, 0, 0, Math.PI * 2);
+    ctx.fill();
+
+    // Knocked-Down Pants-Down Butt Gag
+    if (!pin.standing && pin.pantsDown) {
+      ctx.fillStyle = '#fecaca';
+      ctx.beginPath();
+      ctx.arc(-s * 0.15, -s * 0.34, s * 0.2, 0, Math.PI * 2);
+      ctx.arc(s * 0.15, -s * 0.34, s * 0.2, 0, Math.PI * 2);
+      ctx.fill();
+    }
+
+    // Green Elf Tunic + Belt + Raggedy Patch
+    ctx.fillStyle = '#15803d';
+    ctx.beginPath();
+    ctx.moveTo(-s * 0.36, -s * 0.18);
+    ctx.lineTo(s * 0.36, -s * 0.18);
+    ctx.lineTo(s * 0.28, -s * 0.92);
+    ctx.lineTo(-s * 0.28, -s * 0.92);
+    ctx.closePath();
+    ctx.fill();
+    ctx.strokeStyle = '#052e16';
+    ctx.lineWidth = Math.max(1, s * 0.05);
+    ctx.stroke();
+
+    if (pin.hasPatch) {
+      ctx.fillStyle = '#a16207';
+      ctx.fillRect(-s * 0.22, -s * 0.44, s * 0.18, s * 0.16);
+    }
+
+    // Belt & Buckle
+    ctx.fillStyle = '#0f172a';
+    ctx.fillRect(-s * 0.33, -s * 0.48, s * 0.66, s * 0.12);
+    ctx.fillStyle = '#facc15';
+    ctx.fillRect(-s * 0.1, -s * 0.49, s * 0.2, s * 0.14);
+
+    // Mooning Gag (Turned around, bare cheeks + spank slap)
+    if (pin.gag === 'moon' && pin.standing) {
+      ctx.fillStyle = '#fecaca';
+      ctx.beginPath();
+      ctx.arc(-s * 0.16, -s * 0.46, s * 0.21, 0, Math.PI * 2);
+      ctx.arc(s * 0.16, -s * 0.46, s * 0.21, 0, Math.PI * 2);
+      ctx.fill();
+      const slap = Math.sin(tick * 0.16) * s * 0.15;
+      ctx.fillStyle = '#fde68a';
+      ctx.beginPath();
+      ctx.arc(s * 0.24 + slap, -s * 0.46, s * 0.12, 0, Math.PI * 2);
+      ctx.fill();
+    }
+
+    // Elliott Fart Cloud
+    if (pin.gag === 'fart' && pin.standing) {
+      ctx.fillStyle = 'rgba(132, 204, 22, 0.72)';
+      ctx.beginPath();
+      ctx.arc(0, s * 0.08, s * 0.48, 0, Math.PI * 2);
+      ctx.arc(-s * 0.28, s * 0.18, s * 0.32, 0, Math.PI * 2);
+      ctx.fill();
+    }
+
+    // Flipping the Bird Gag
+    if (pin.gag === 'bird' && pin.standing) {
+      const jab = Math.sin(tick * 0.14) * s * 0.08;
+      ctx.fillStyle = '#fde68a';
+      ctx.fillRect(s * 0.32, -s * 0.96 + jab, s * 0.12, s * 0.32);
+      ctx.fillRect(s * 0.26, -s * 0.76 + jab, s * 0.24, s * 0.14);
+    }
+
+    // "SANTA SUX!" Protest Sign
+    if (pin.gag === 'sign' && pin.standing && mode === 'pin') {
+      ctx.fillStyle = '#78350f';
+      ctx.fillRect(s * 0.3, -s * 1.45, s * 0.08, s * 0.9);
+      ctx.fillStyle = '#fefce8';
+      ctx.strokeStyle = '#0f172a';
+      ctx.lineWidth = 1.5;
+      ctx.fillRect(s * 0.02, -s * 1.85, s * 0.95, s * 0.48);
+      ctx.strokeRect(s * 0.02, -s * 1.85, s * 0.95, s * 0.48);
+      ctx.fillStyle = '#991b1b';
+      ctx.font = `900 ${Math.max(8, Math.floor(s * 0.21))}px Trebuchet MS`;
+      ctx.textAlign = 'center';
+      ctx.fillText('SANTA', s * 0.5, -s * 1.64);
+      ctx.fillText('SUX!', s * 0.5, -s * 1.44);
+    }
+
+    // Head (lifts up cleanly if decapitated by pinsetter!)
+    ctx.save();
+    if (pin.headLiftY > 0) {
+      ctx.translate(0, -pin.headLiftY * s * 0.95);
+    }
+    const faceColor = pin.gag === 'barf' ? '#bef264' : '#fed7aa';
+    ctx.fillStyle = faceColor;
+    ctx.beginPath();
+    ctx.arc(0, -s * 1.15, s * 0.34, 0, Math.PI * 2);
+    ctx.fill();
+    ctx.strokeStyle = '#7c2d12';
+    ctx.lineWidth = Math.max(1, s * 0.04);
+    ctx.stroke();
+
+    // Scruffy White Elf Beard
+    ctx.fillStyle = '#f1f5f9';
+    ctx.beginPath();
+    ctx.moveTo(-s * 0.28, -s * 1.05);
+    ctx.lineTo(s * 0.28, -s * 1.05);
+    ctx.lineTo(0, -s * 0.72);
+    ctx.closePath();
+    ctx.fill();
+
+    // Eyes (X-eyes if bruised, wide if screaming, tired eyebags otherwise)
+    if (!pin.standing && pin.bruised) {
+      ctx.strokeStyle = '#0f172a';
+      ctx.lineWidth = Math.max(1.2, s * 0.05);
+      [-0.12, 0.12].forEach(ex => {
+        ctx.beginPath();
+        ctx.moveTo(s * (ex - 0.06), -s * 1.24); ctx.lineTo(s * (ex + 0.06), -s * 1.14);
+        ctx.moveTo(s * (ex + 0.06), -s * 1.24); ctx.lineTo(s * (ex - 0.06), -s * 1.14);
+        ctx.stroke();
+      });
+      // Purple shiner
+      ctx.fillStyle = 'rgba(126, 34, 206, 0.55)';
+      ctx.beginPath(); ctx.arc(s * 0.12, -s * 1.18, s * 0.1, 0, Math.PI * 2); ctx.fill();
+    } else {
+      ctx.fillStyle = '#0f172a';
+      const eyeR = pin.gag === 'scream' ? s * 0.07 : s * 0.048;
+      ctx.beginPath();
+      ctx.arc(-s * 0.11, -s * 1.2, eyeR, 0, Math.PI * 2);
+      ctx.arc(s * 0.11, -s * 1.2, eyeR, 0, Math.PI * 2);
+      ctx.fill();
+    }
+
+    // Barf stream
+    if (pin.gag === 'barf' && pin.standing) {
+      ctx.fillStyle = '#84cc16';
+      ctx.beginPath();
+      ctx.moveTo(-s * 0.08, -s * 1.04);
+      ctx.lineTo(s * 0.08, -s * 1.04);
+      ctx.lineTo(s * 0.22, -s * 0.25);
+      ctx.lineTo(-s * 0.22, -s * 0.25);
+      ctx.closePath();
+      ctx.fill();
+    }
+
+    // Slouchy Red Elf Hat
+    ctx.save();
+    ctx.translate(0, -s * 1.38);
+    ctx.rotate(pin.hatTilt);
+    ctx.fillStyle = '#dc2626';
+    ctx.beginPath();
+    ctx.moveTo(-s * 0.34, 0);
+    ctx.lineTo(s * 0.34, 0);
+    ctx.lineTo(s * 0.12, -s * 0.52);
+    ctx.closePath();
+    ctx.fill();
+    ctx.fillStyle = '#ffffff';
+    ctx.fillRect(-s * 0.36, -s * 0.06, s * 0.72, s * 0.12);
+    ctx.beginPath(); ctx.arc(s * 0.12, -s * 0.54, s * 0.1, 0, Math.PI * 2); ctx.fill();
+    ctx.restore();
+
+    ctx.restore(); // End head
+    ctx.restore();
+  }
+
+  function drawPinsetterAndClaws(vp, mode) {
+    // 10 Overhead Mechanical Pinsetter Claws
+    const dropOffset = pinsetter.active ? pinsetter.clawDrop : 0;
+    const liftOffset = pinsetter.active ? pinsetter.liftY : 0;
+
+    for (const p of pins) {
+      if (p.cleared && !pinsetter.active) continue;
+      const headY = 1.7 + (1 - dropOffset) * 1.45 + liftOffset;
+      const topP = projectToVP(p.x, 3.4, p.z, vp, mode);
+      const clawP = projectToVP(p.x, headY, p.z, vp, mode);
+      const cs = clawP.s * 0.22;
+
+      ctx.strokeStyle = '#94a3b8';
+      ctx.lineWidth = mode === 'pin' ? 3 : 1.5;
+      ctx.beginPath();
+      ctx.moveTo(topP.x, Math.max(vp.y, topP.y));
+      ctx.lineTo(clawP.x, clawP.y);
+      ctx.stroke();
+
+      // Metal Claw Head
+      ctx.fillStyle = '#64748b';
+      ctx.strokeStyle = '#1e293b';
+      ctx.lineWidth = 1.5;
+      ctx.fillRect(clawP.x - cs * 0.85, clawP.y - cs * 0.35, cs * 1.7, cs * 0.7);
+      ctx.strokeRect(clawP.x - cs * 0.85, clawP.y - cs * 0.35, cs * 1.7, cs * 0.7);
+    }
+
+    // 3D ELF-O-MATIC Sweeper Bar
+    if (pinsetter.active && pinsetter.sweepDrop > 0.02) {
+      const sy = (1 - pinsetter.sweepDrop) * 2.2;
+      const sL1 = projectToVP(-LANE.halfW - 0.1, sy, pinsetter.sweepZ, vp, mode);
+      const sR1 = projectToVP(LANE.halfW + 0.1, sy, pinsetter.sweepZ, vp, mode);
+      const sR2 = projectToVP(LANE.halfW + 0.1, sy + 0.65, pinsetter.sweepZ, vp, mode);
+      const sL2 = projectToVP(-LANE.halfW - 0.1, sy + 0.65, pinsetter.sweepZ, vp, mode);
+      drawQuad3D(sL1, sR1, sR2, sL2, '#b91c1c', '#fde047');
+      if (mode === 'pin') {
+        ctx.fillStyle = '#fef08a';
+        ctx.font = '900 11px Trebuchet MS';
+        ctx.textAlign = 'center';
+        ctx.fillText('ELF-O-MATIC SWEEPER', (sL1.x + sR1.x) * 0.5, (sL1.y + sL2.y) * 0.5 + 4);
+      }
+    }
+  }
+
+  function drawBear(vp, mode) {
+    const b = ComedyDirector.bearEvent;
+    if (!b) return;
+    const bp = projectToVP(b.x, 0, b.z, vp, mode);
+    const s = bp.s * 0.55;
+    ctx.save();
+    ctx.translate(bp.x, bp.y);
+    ctx.fillStyle = '#f8fafc';
+    ctx.strokeStyle = '#64748b';
+    ctx.lineWidth = 2;
+    ctx.beginPath(); ctx.ellipse(0, -s * 0.55, s * 0.75, s * 0.45, 0, 0, Math.PI * 2); ctx.fill(); ctx.stroke();
+    ctx.beginPath(); ctx.arc(s * 0.65, -s * 0.78, s * 0.34, 0, Math.PI * 2); ctx.fill(); ctx.stroke();
+    ctx.fillStyle = '#0f172a';
+    ctx.beginPath(); ctx.arc(s * 0.92, -s * 0.76, s * 0.08, 0, Math.PI * 2); ctx.fill();
+    if (b.grabbed) {
+      // Elf dangling in polar bear's jaws!
+      ctx.fillStyle = '#15803d';
+      ctx.fillRect(s * 0.78, -s * 0.62, s * 0.25, s * 0.42);
+      ctx.fillStyle = '#dc2626';
+      ctx.beginPath(); ctx.arc(s * 0.9, -s * 0.2, s * 0.12, 0, Math.PI * 2); ctx.fill();
+    }
+    ctx.restore();
+  }
+
+  function drawBall(vp, mode) {
+    if (!ball.active) return;
+    if (mode === 'pin' && ball.z < 14.2) return;
+
+    // Trail
+    for (let i = 0; i < ball.trail.length; i++) {
+      const tr = ball.trail[i];
+      if (mode === 'pin' && tr.z < 14.2) continue;
+      const tp = projectToVP(tr.x, 0.2, tr.z, vp, mode);
+      const alpha = (i / ball.trail.length) * 0.45;
+      ctx.fillStyle = strikeStreak >= 2 ? `rgba(251, 146, 60, ${alpha})` : `rgba(56, 189, 248, ${alpha})`;
+      ctx.beginPath();
+      ctx.arc(tp.x, tp.y, Math.max(2, Math.min(18, tp.s * 0.14 * (i / ball.trail.length))), 0, Math.PI * 2);
+      ctx.fill();
+    }
+
+    const bp = projectToVP(ball.x, ball.y, ball.z, vp, mode);
+    // Clamped independent ball radius so it never balloons on far lane or pin cam
+    const r = mode === 'pin'
+      ? Math.max(10, Math.min(28, bp.s * 0.23))
+      : Math.max(6, Math.min(24, bp.s * 0.21));
+
+    ctx.save();
+    ctx.translate(bp.x, bp.y);
+    const bg = ctx.createRadialGradient(-r * 0.3, -r * 0.3, r * 0.1, 0, 0, r);
+    bg.addColorStop(0, '#ef4444');
+    bg.addColorStop(0.55, '#991b1b');
+    bg.addColorStop(1, '#450a0a');
+    ctx.fillStyle = bg;
+    ctx.beginPath();
+    ctx.arc(0, 0, r, 0, Math.PI * 2);
+    ctx.fill();
+
+    // Spinning finger holes
+    ctx.rotate(ball.rot);
+    ctx.fillStyle = '#0f172a';
+    ctx.beginPath();
+    ctx.arc(r * 0.28, -r * 0.18, r * 0.11, 0, Math.PI * 2);
+    ctx.arc(r * 0.28, r * 0.18, r * 0.11, 0, Math.PI * 2);
+    ctx.arc(-r * 0.05, 0, r * 0.13, 0, Math.PI * 2);
+    ctx.fill();
+    ctx.restore();
+  }
+
+  function drawSanta(vp) {
+    const sp = projectToVP(santaX, 0, 0.25, vp, 'alley');
+    const sc = Math.max(48, Math.min(82, vp.w * 0.15));
+    const sy = vp.y + vp.h - (isPortrait ? 86 : 68);
+
+    ctx.save();
+    ctx.translate(sp.x, sy);
+
+    // Classic Foreground Upper-Torso Santa
+    ctx.fillStyle = '#dc2626';
+    ctx.beginPath();
+    ctx.ellipse(0, sc * 0.35, sc * 0.68, sc * 0.62, 0, Math.PI, Math.PI * 2);
+    ctx.fill();
+    ctx.strokeStyle = '#7f1d1d';
+    ctx.lineWidth = 2.5;
+    ctx.stroke();
+
+    // White Fur Lapel
+    ctx.fillStyle = '#f8fafc';
+    ctx.fillRect(-sc * 0.14, -sc * 0.25, sc * 0.28, sc * 0.58);
+
+    // Head + Rosy Nose + Glasses
+    ctx.fillStyle = '#fed7aa';
+    ctx.beginPath(); ctx.arc(0, -sc * 0.45, sc * 0.32, 0, Math.PI * 2); ctx.fill();
+    // Fluffy Beard
+    ctx.fillStyle = '#ffffff';
+    ctx.beginPath();
+    ctx.arc(0, -sc * 0.26, sc * 0.34, 0, Math.PI);
+    ctx.fill();
+    // Rosy Nose
+    ctx.fillStyle = '#f87171';
+    ctx.beginPath(); ctx.arc(0, -sc * 0.43, sc * 0.08, 0, Math.PI * 2); ctx.fill();
+    // Gold Glasses
+    ctx.strokeStyle = '#facc15';
+    ctx.lineWidth = 2;
+    ctx.strokeRect(-sc * 0.2, -sc * 0.56, sc * 0.16, sc * 0.11);
+    ctx.strokeRect(sc * 0.04, -sc * 0.56, sc * 0.16, sc * 0.11);
+
+    // Santa Hat
+    ctx.fillStyle = '#dc2626';
+    ctx.beginPath();
+    ctx.moveTo(-sc * 0.34, -sc * 0.66);
+    ctx.lineTo(sc * 0.34, -sc * 0.66);
+    ctx.lineTo(sc * 0.18, -sc * 1.12);
+    ctx.closePath();
+    ctx.fill();
+    ctx.fillStyle = '#ffffff';
+    ctx.fillRect(-sc * 0.36, -sc * 0.72, sc * 0.72, sc * 0.13);
+    ctx.beginPath(); ctx.arc(sc * 0.2, -sc * 1.12, sc * 0.11, 0, Math.PI * 2); ctx.fill();
+
+    // Animated Bowling Arm + Ball in Hand (before release)
+    const swing = gameState === STATE.POWER
+      ? -powerVal * 0.45
+      : (gameState === STATE.THROWING ? (throwAnim / 24) * 0.85 - 0.35 : 0);
+    ctx.save();
+    ctx.translate(sc * 0.54, -sc * 0.12);
+    ctx.rotate(swing);
+    ctx.fillStyle = '#b91c1c';
+    ctx.fillRect(-sc * 0.1, 0, sc * 0.2, sc * 0.38);
+    if (!ball.active && gameState <= STATE.THROWING) {
+      ctx.fillStyle = '#7f1d1d';
+      ctx.beginPath();
+      ctx.arc(0, sc * 0.42, sc * 0.20, 0, Math.PI * 2);
+      ctx.fill();
+    }
+    ctx.restore();
+
+    // Live Spin / Hook Gauge during AIM & POWER
+    if (gameState === STATE.AIM || gameState === STATE.POWER) {
+      const gw = 96, gh = 14;
+      const gx = -gw / 2, gy = -sc * 1.44;
+      ctx.fillStyle = 'rgba(15, 23, 42, 0.86)';
+      ctx.fillRect(gx, gy, gw, gh);
+      ctx.strokeStyle = '#38bdf8';
+      ctx.lineWidth = 1.5;
+      ctx.strokeRect(gx, gy, gw, gh);
+      ctx.fillStyle = '#94a3b8';
+      ctx.fillRect(-1, gy, 2, gh);
+      const fillW = spinVal * (gw * 0.46);
+      ctx.fillStyle = '#38bdf8';
+      ctx.fillRect(Math.min(0, fillW), gy + 2, Math.abs(fillW), gh - 4);
+      ctx.fillStyle = '#fde047';
+      ctx.beginPath();
+      ctx.arc(fillW, gy + gh / 2, 6, 0, Math.PI * 2);
+      ctx.fill();
+      ctx.fillStyle = '#e0f2fe';
+      ctx.font = '900 10px Trebuchet MS';
+      ctx.textAlign = 'center';
+      ctx.fillText('↶ SPIN / HOOK ↷', 0, gy - 4);
+    }
+
+    // Power Meter Bar beside Santa during POWER state
+    if (gameState === STATE.POWER) {
+      const pw = 16, ph = 86;
+      const px = sc * 0.78, py = -sc * 0.95;
+      ctx.fillStyle = 'rgba(15, 23, 42, 0.86)';
+      ctx.fillRect(px, py, pw, ph);
+      const fillH = powerVal * ph;
+      const pg = ctx.createLinearGradient(px, py + ph, px, py);
+      pg.addColorStop(0, '#22c55e');
+      pg.addColorStop(0.55, '#facc15');
+      pg.addColorStop(1, '#ef4444');
+      ctx.fillStyle = pg;
+      ctx.fillRect(px + 2, py + ph - fillH, pw - 4, fillH);
+      ctx.strokeStyle = '#fef08a';
+      ctx.lineWidth = 1.5;
+      ctx.strokeRect(px, py, pw, ph);
+    }
+
+    ctx.restore();
+  }
+
+  function drawWoodenScoreboard() {
+    const frames = calcUSBCFrames();
+    const bw = Math.min(W - 96, 520);
+    const bh = 52;
+    const bx = isPortrait ? 10 : Math.max(10, (W - bw) * 0.5);
+    const by = 8;
+
+    ctx.save();
+    // Wooden Plank
+    const wg = ctx.createLinearGradient(bx, by, bx, by + bh);
+    wg.addColorStop(0, '#92400e');
+    wg.addColorStop(1, '#451a03');
+    ctx.fillStyle = wg;
+    ctx.strokeStyle = '#facc15';
+    ctx.lineWidth = 2;
+    ctx.beginPath();
+    ctx.roundRect(bx, by, bw, bh, 8);
+    ctx.fill();
+    ctx.stroke();
+
+    // Twinkling Christmas Lights along top edge
+    const cols = ['#ef4444', '#22c55e', '#38bdf8', '#facc15'];
+    for (let i = 0; i < 10; i++) {
+      const lx = bx + 14 + (i * (bw - 28)) / 9;
+      ctx.fillStyle = cols[(i + Math.floor(tick / 18)) % cols.length];
+      ctx.beginPath();
+      ctx.arc(lx, by + 2, 3.5, 0, Math.PI * 2);
+      ctx.fill();
+    }
+
+    // 10 USBC Frame Cells
+    const cellW = (bw - 12) / 10;
+    for (let f = 0; f < 10; f++) {
+      const cx = bx + 6 + f * cellW;
+      const cy = by + 9;
+      const ch = bh - 14;
+      ctx.fillStyle = (f === frameIndex && gameState !== STATE.GAMEOVER) ? '#fef9c3' : '#f8fafc';
+      ctx.fillRect(cx + 1, cy, cellW - 2, ch);
+      ctx.strokeStyle = '#334155';
+      ctx.lineWidth = 1;
+      ctx.strokeRect(cx + 1, cy, cellW - 2, ch);
+
+      // Frame number
+      ctx.fillStyle = '#0f172a';
+      ctx.font = '900 8px Trebuchet MS';
+      ctx.textAlign = 'left';
+      ctx.fillText(String(f + 1), cx + 3, cy + 8);
+
+      // Roll boxes
+      const rec = frames[f];
+      ctx.font = '900 10px Trebuchet MS';
+      ctx.textAlign = 'center';
+      if (f < 9) {
+        ctx.fillText(rec.boxes[0], cx + cellW * 0.35, cy + 19);
+        ctx.fillText(rec.boxes[1], cx + cellW * 0.75, cy + 19);
+      } else {
+        ctx.fillText(rec.boxes[0], cx + cellW * 0.22, cy + 19);
+        ctx.fillText(rec.boxes[1], cx + cellW * 0.52, cy + 19);
+        ctx.fillText(rec.boxes[2], cx + cellW * 0.82, cy + 19);
+      }
+
+      // Cumulative Total
+      if (rec.total !== null) {
+        ctx.fillStyle = '#991b1b';
+        ctx.font = '900 11px Trebuchet MS';
+        ctx.fillText(String(rec.total), cx + cellW * 0.5, cy + ch - 4);
+      }
+    }
+    ctx.restore();
+  }
+
+  function drawTenPinBox() {
+    const size = 62;
+    const bx = vpPin.x + vpPin.w - size - 10;
+    const by = vpPin.y + vpPin.h - size - 10;
+    ctx.save();
+    ctx.fillStyle = 'rgba(241, 245, 249, 0.9)';
+    ctx.strokeStyle = '#0f172a';
+    ctx.lineWidth = 2;
+    ctx.fillRect(bx, by, size, size);
+    ctx.strokeRect(bx, by, size, size);
+
+    // Draw 10-pin triangle (back row on top, head pin at bottom)
+    let idx = 0;
+    for (let r = 0; r < 4; r++) {
+      for (let c = 0; c <= r; c++) {
+        const pin = pins[idx++];
+        const px = bx + size * 0.5 + (c - r * 0.5) * 12;
+        const py = by + size - 11 - r * 12;
+        ctx.fillStyle = (pin && pin.standing && !pin.cleared && !pin.snatched) ? '#dc2626' : '#cbd5e1';
+        ctx.beginPath();
+        ctx.arc(px, py, 4.3, 0, Math.PI * 2);
+        ctx.fill();
+        ctx.strokeStyle = '#0f172a';
+        ctx.lineWidth = 1;
+        ctx.stroke();
+      }
+    }
+    ctx.restore();
+  }
+
+  function drawSpeechBubbleInPinVP() {
+    if (!activeTaunt) return;
+    const speaker = pins.find(p => p.id === activeTaunt.pinId);
+    if (!speaker) return;
+    const sp = projectToVP(speaker.x, 1.85, speaker.z, vpPin, 'pin');
+    const alpha = activeTaunt.timer > 0 ? 1 : Math.max(0, activeTaunt.fade / 60);
+
+    ctx.save();
+    ctx.globalAlpha = alpha;
+    ctx.font = '900 13px Trebuchet MS';
+    const textW = ctx.measureText(activeTaunt.text).width;
+    const bw = Math.min(vpPin.w - 24, textW + 22);
+    const bh = 30;
+    const bx = Math.max(vpPin.x + 12, Math.min(vpPin.x + vpPin.w - bw - 12, sp.x - bw * 0.5));
+    const by = Math.max(vpPin.y + 66, sp.y - bh - 14);
+
+    ctx.fillStyle = '#ffffff';
+    ctx.strokeStyle = '#0f172a';
+    ctx.lineWidth = 2;
+    ctx.beginPath();
+    ctx.roundRect(bx, by, bw, bh, 10);
+    ctx.fill();
+    ctx.stroke();
+
+    ctx.fillStyle = '#0f172a';
+    ctx.textAlign = 'center';
+    ctx.textBaseline = 'middle';
+    ctx.fillText(activeTaunt.text, bx + bw * 0.5, by + bh * 0.5 + 1);
+    ctx.restore();
+  }
+
+  function drawParticlesAndCallouts(vp, mode) {
+    for (const pt of particles) {
+      const p = projectToVP(pt.x, pt.y, pt.z, vp, mode);
+      ctx.fillStyle = pt.color;
+      ctx.globalAlpha = Math.max(0, pt.life / 45);
+      ctx.beginPath();
+      ctx.arc(p.x, p.y, pt.size, 0, Math.PI * 2);
+      ctx.fill();
+    }
+    ctx.globalAlpha = 1;
+
+    for (const c of callouts) {
+      const p = projectToVP(c.x, c.y, c.z, vp, mode);
+      ctx.save();
+      ctx.globalAlpha = Math.min(1, c.life / 20);
+      ctx.font = '900 18px Trebuchet MS';
+      ctx.textAlign = 'center';
+      ctx.strokeStyle = '#0f172a';
+      ctx.lineWidth = 4;
+      ctx.strokeText(c.text, p.x, p.y);
+      ctx.fillStyle = c.color;
+      ctx.fillText(c.text, p.x, p.y);
+      ctx.restore();
+    }
+  }
+
+  function renderViewport(vp, mode) {
+    ctx.save();
+    ctx.beginPath();
+    ctx.rect(vp.x, vp.y, vp.w, vp.h);
+    ctx.clip();
+
+    if (shakeTimer > 0) {
+      ctx.translate((Math.random() - 0.5) * shakeAmp, (Math.random() - 0.5) * shakeAmp);
+    }
+
+    drawSkyAndMountains(vp, mode === 'pin');
+    drawAlleyLane(vp, mode);
+
+    // Draw Pins Back-to-Front
+    const sorted = pins.slice().sort((a, b) => b.z - a.z);
+    for (const p of sorted) drawElf(p, vp, mode);
+
+    drawBear(vp, mode);
+    drawPinsetterAndClaws(vp, mode);
+    drawBall(vp, mode);
+    drawParticlesAndCallouts(vp, mode);
+
+    if (mode === 'alley') {
+      drawSanta(vp);
+    } else {
+      drawSpeechBubbleInPinVP();
+    }
+
+    // Gentle Snowfall
+    ctx.fillStyle = 'rgba(255, 255, 255, 0.72)';
+    for (const s of snowFlakes) {
+      ctx.beginPath();
+      ctx.arc(vp.x + s.x * vp.w, vp.y + s.y * vp.h, s.r, 0, Math.PI * 2);
+      ctx.fill();
+    }
+
+    ctx.restore();
+  }
+
+  function draw() {
+    ctx.clearRect(0, 0, W, H);
+    renderViewport(vpAlley, 'alley');
+    renderViewport(vpPin, 'pin');
+
+    // Crisp Split Divider
+    ctx.strokeStyle = '#0f172a';
+    ctx.lineWidth = 4;
+    ctx.beginPath();
+    if (isPortrait) {
+      ctx.moveTo(0, vpAlley.y); ctx.lineTo(W, vpAlley.y);
+    } else {
+      ctx.moveTo(vpPin.x, 0); ctx.lineTo(vpPin.x, H);
+    }
+    ctx.stroke();
+
+    // Diegetic Overlays
+    drawWoodenScoreboard();
+    drawTenPinBox();
+  }
+
+  // =========================================================================
+  // 13. INPUT HANDLERS (SPLASH, MENU, MIXER, TOUCH, DRAG & KEYBOARD)
+  // =========================================================================
+  const splashOverlay = document.getElementById('splashOverlay');
+  const menuDrawer = document.getElementById('menuDrawer');
+
+  function syncOptionUI() {
+    document.getElementById('optMusicBtn').textContent = `Music: ${AudioSys.musicOn ? 'ON' : 'OFF'}`;
+    document.getElementById('optMusicBtn').classList.toggle('active', AudioSys.musicOn);
+    document.getElementById('optSfxBtn').textContent = `SFX: ${AudioSys.sfxOn ? 'ON' : 'OFF'}`;
+    document.getElementById('optSfxBtn').classList.toggle('active', AudioSys.sfxOn);
+    document.getElementById('btnMusic').textContent = `🎵 Music: ${AudioSys.musicOn ? 'ON' : 'OFF'}`;
+    document.getElementById('btnSfx').textContent = `🔊 SFX: ${AudioSys.sfxOn ? 'ON' : 'OFF'}`;
+    document.querySelectorAll('#crudenessGroup .opt-pill').forEach(b => {
+      b.classList.toggle('active', b.dataset.val === gameSettings.crudeness);
+    });
+    document.querySelectorAll('#goreGroup .opt-pill').forEach(b => {
+      b.classList.toggle('active', b.dataset.val === gameSettings.gore);
+    });
+  }
+
+  document.getElementById('btnSplashPlay').addEventListener('click', () => {
+    AudioSys.init();
+    gameSettings.splashOpen = false;
+    splashOverlay.classList.add('hidden');
+  });
+  document.getElementById('btnMainMenu').addEventListener('click', () => {
+    menuDrawer.classList.remove('open');
+    gameSettings.splashOpen = true;
+    syncOptionUI();
+    splashOverlay.classList.remove('hidden');
+  });
+  document.getElementById('optMusicBtn').addEventListener('click', () => {
+    AudioSys.init();
+    AudioSys.musicOn = !AudioSys.musicOn;
+    AudioSys.applyGains();
+    if (AudioSys.musicOn) AudioSys.startMusic(); else AudioSys.stopMusic();
+    syncOptionUI();
+  });
+  document.getElementById('optSfxBtn').addEventListener('click', () => {
+    AudioSys.init();
+    AudioSys.sfxOn = !AudioSys.sfxOn;
+    AudioSys.applyGains();
+    if (!AudioSys.sfxOn) AudioSys.stopRollSound();
+    syncOptionUI();
+  });
+  document.querySelectorAll('#crudenessGroup .opt-pill').forEach(btn => {
+    btn.addEventListener('click', () => {
+      gameSettings.crudeness = btn.dataset.val;
+      saveGameSettings();
+      syncOptionUI();
+    });
+  });
+  document.querySelectorAll('#goreGroup .opt-pill').forEach(btn => {
+    btn.addEventListener('click', () => {
+      gameSettings.gore = btn.dataset.val;
+      saveGameSettings();
+      syncOptionUI();
+    });
+  });
+  document.getElementById('btnSplashScores').addEventListener('click', () => {
+    renderLeaderboard(null);
+    document.getElementById('lbModal').classList.add('open');
+  });
+  document.getElementById('btnSplashWav').addEventListener('click', () => {
+    AudioSys.init();
+    renderWavStudio();
+    document.getElementById('wavModal').classList.add('open');
+  });
+
+  // Floating Menu Drawer
+  document.getElementById('menuBtn').addEventListener('click', () => {
+    menuDrawer.classList.toggle('open');
+  });
+  document.getElementById('btnScores').addEventListener('click', () => {
+    menuDrawer.classList.remove('open');
+    renderLeaderboard(null);
+    document.getElementById('lbModal').classList.add('open');
+  });
+  document.getElementById('btnWav').addEventListener('click', () => {
+    AudioSys.init();
+    menuDrawer.classList.remove('open');
+    renderWavStudio();
+    document.getElementById('wavModal').classList.add('open');
+  });
+  document.getElementById('btnMusic').addEventListener('click', () => {
+    AudioSys.init();
+    AudioSys.musicOn = !AudioSys.musicOn;
+    AudioSys.applyGains();
+    if (AudioSys.musicOn) AudioSys.startMusic(); else AudioSys.stopMusic();
+    syncOptionUI();
+  });
+  document.getElementById('btnSfx').addEventListener('click', () => {
+    AudioSys.init();
+    AudioSys.sfxOn = !AudioSys.sfxOn;
+    AudioSys.applyGains();
+    if (!AudioSys.sfxOn) AudioSys.stopRollSound();
+    syncOptionUI();
+  });
+  document.getElementById('btnNew').addEventListener('click', () => {
+    menuDrawer.classList.remove('open');
+    resetMatch();
+  });
+
+  // Modals & Mixer
+  document.getElementById('closeLbBtn').addEventListener('click', () => {
+    document.getElementById('lbModal').classList.remove('open');
+  });
+  document.getElementById('lbSaveBtn').addEventListener('click', () => {
+    const inp = document.getElementById('lbNameInput');
+    if (pendingScoreSave !== null) {
+      saveScore(inp.value, pendingScoreSave);
+      pendingScoreSave = null;
+      renderLeaderboard(null);
+    }
+  });
+  document.getElementById('closeWavBtn').addEventListener('click', () => {
+    document.getElementById('wavModal').classList.remove('open');
+  });
+
+  function bindVolSlider(id, valId, key) {
+    const el = document.getElementById(id);
+    if (!el) return;
+    el.addEventListener('input', () => {
+      AudioSys.init();
+      const pct = Number(el.value);
+      AudioSys.vols[key] = pct / 100;
+      document.getElementById(valId).textContent = `${pct}%`;
+      AudioSys.applyGains();
+      AudioSys.savePrefs();
+    });
+  }
+  bindVolSlider('volMaster', 'volMasterVal', 'master');
+  bindVolSlider('volSfx', 'volSfxVal', 'sfx');
+  bindVolSlider('volMusic', 'volMusicVal', 'music');
+
+  document.getElementById('btnVoiceToggle').addEventListener('click', () => {
+    AudioSys.init();
+    AudioSys.voiceOn = !AudioSys.voiceOn;
+    AudioSys.savePrefs();
+    renderWavStudio();
+    if (AudioSys.voiceOn) AudioSys.speak('Elf, elf, baby!', false);
+  });
+  document.getElementById('btnResetWavs').addEventListener('click', () => {
+    AudioSys.customBuffers = {};
+    AudioSys.customNames = {};
+    AudioSys.stopMusic();
+    if (AudioSys.musicOn) AudioSys.startMusic();
+    renderWavStudio();
+  });
+
+  // Primary Action & Hold-to-Slide Nudge Buttons
+  document.getElementById('actionBtn').addEventListener('click', handlePrimaryAction);
+
+  function bindHold(btnId, dir) {
+    const el = document.getElementById(btnId);
+    const start = (e) => {
+      e.preventDefault();
+      if (gameSettings.splashOpen) return;
+      AudioSys.init();
+      holdDir = dir;
+      if (gameState === STATE.POSITION) {
+        santaX = Math.max(-LANE.halfW + 0.18, Math.min(LANE.halfW - 0.18, santaX + dir * 0.14));
+      } else if (gameState === STATE.AIM || gameState === STATE.POWER) {
+        spinVal = Math.max(-1, Math.min(1, spinVal + dir * 0.18));
+        updateControlsUI();
+      }
+    };
+    const stop = () => { if (holdDir === dir) holdDir = 0; };
+    el.addEventListener('pointerdown', start);
+    el.addEventListener('pointerup', stop);
+    el.addEventListener('pointerleave', stop);
+    el.addEventListener('pointercancel', stop);
+  }
+  bindHold('btnLeft', -1);
+  bindHold('btnRight', 1);
+
+  // Direct Drag on Alley Canvas: Move Santa in POSITION, or Dial Spin in AIM / POWER
+  let draggingLane = false;
+  function applyAlleyDrag(clientX) {
+    const rect = canvas.getBoundingClientRect();
+    const x = clientX - rect.left;
+    const norm = Math.max(-1, Math.min(1, ((x - vpAlley.x) / vpAlley.w) * 2 - 1));
+    if (gameState === STATE.POSITION) {
+      santaX = Math.max(-LANE.halfW + 0.18, Math.min(LANE.halfW - 0.18, norm * LANE.halfW * 1.15));
+    } else if (gameState === STATE.AIM || gameState === STATE.POWER) {
+      spinVal = norm;
+      updateControlsUI();
+    }
+  }
+  canvas.addEventListener('pointerdown', (e) => {
+    if (gameSettings.splashOpen) return;
+    AudioSys.init();
+    menuDrawer.classList.remove('open');
+    const rect = canvas.getBoundingClientRect();
+    const x = e.clientX - rect.left;
+    const y = e.clientY - rect.top;
+    if ((gameState === STATE.POSITION || gameState === STATE.AIM || gameState === STATE.POWER) &&
+        x >= vpAlley.x && x <= vpAlley.x + vpAlley.w && y >= vpAlley.y && y <= vpAlley.y + vpAlley.h) {
+      draggingLane = true;
+      applyAlleyDrag(e.clientX);
+    }
+  });
+  canvas.addEventListener('pointermove', (e) => {
+    if (!draggingLane || gameSettings.splashOpen) return;
+    applyAlleyDrag(e.clientX);
+  });
+  window.addEventListener('pointerup', () => { draggingLane = false; holdDir = 0; });
+
+  // Keyboard Controls (PC)
+  window.addEventListener('keydown', (e) => {
+    if (gameSettings.splashOpen) return;
+    if (document.activeElement && document.activeElement.tagName === 'INPUT') return;
+    if (e.code === 'ArrowLeft' || e.code === 'KeyA') holdDir = -1;
+    else if (e.code === 'ArrowRight' || e.code === 'KeyD') holdDir = 1;
+    else if (e.code === 'Space' || e.code === 'Enter') {
+      e.preventDefault();
+      handlePrimaryAction();
+    }
+  });
+  window.addEventListener('keyup', (e) => {
+    if ((e.code === 'ArrowLeft' || e.code === 'KeyA') && holdDir === -1) holdDir = 0;
+    if ((e.code === 'ArrowRight' || e.code === 'KeyD') && holdDir === 1) holdDir = 0;
+  });
+
+  // =========================================================================
+  // 14. FIXED-60HZ GAME LOOP & BOOTSTRAP
+  // =========================================================================
+  const STEP = 1000 / 60;
+  let lastTime = performance.now();
+  let acc = 0;
+
+  function gameLoop(now) {
+    const dt = Math.min(80, now - lastTime);
+    lastTime = now;
+    acc += dt;
+    while (acc >= STEP) {
+      update();
+      acc -= STEP;
+    }
+    draw();
+    requestAnimationFrame(gameLoop);
+  }
+
+  function initGame() {
+    resizeCanvas();
+    syncOptionUI();
+    createFreshPins();
+    prepNextTurn();
+    requestAnimationFrame(gameLoop);
+  }
+
+  if (document.readyState === 'complete') initGame();
+  else window.addEventListener('load', initGame);
+})();
+</script>
+</body>
+</html>
