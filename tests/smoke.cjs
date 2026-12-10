@@ -248,6 +248,36 @@ function testLogic(){
   if(result.rolls.slice(-3).every(x=>x===10))assert.equal(result.rollInFrame,2);
   console.log('PASS: input, overlay pause, shot guide, fall poses, scoring, 20 live gutter rolls, '+played+' live center rolls ('+result.pendingScoreSave+' score), sandbox/reset, local score, audio UI, five layouts, reduced motion, cached art');
 }
+function testSpritePoses() {
+  // Exercise the revised front/back art, cap lift and every face pose in a
+  // controlled test rack. No game timing or collision changes are needed.
+  const h=makeHarness(960,500),t=h.t;
+  h.click('btnSplashPlay');
+  const pins=t.get().pins;
+  assert.equal(new Set(pins.map(p=>p.id)).size,10);
+  const check=(label)=>{
+    h.draw();const allocated=h.surfaceCount;
+    h.draw();assert.equal(h.surfaceCount,allocated,'sprite cache changed on a repeated '+label+' frame');
+  };
+  check('idle');
+  t.step(17);check('open eyes');
+  for(const p of pins){p.gag='scream';p.gagTimer=999;}
+  check('startled');
+  for(const p of pins){p.standing=false;p.fallAge=40;}
+  check('fallen with an active gag');
+  for(const p of pins)p.gag=null;
+  check('fallen');
+  for(const p of pins){p.standing=true;p.fallAge=0;p.gag='headless';p.gagTimer=999;p.headLiftY=.7;}
+  check('cap spring');
+  for(const p of pins){p.headLiftY=0;p.gag='moon';p.gagTimer=999;}
+  for(let i=0;i<32;i++){t.step(7);check('turn');}
+  for(const p of pins){p.gag=null;p.gagTimer=0;}
+  for(let i=0;i<40;i++){t.step(7);check('blink/idle');}
+  // In one viewport: main + two scenery layers + ball + each of ten
+  // characters' two body views, one cap, and five possible face states.
+  assert.ok(h.surfaceCount<=4+10*(2+1+5),'elf sprite caches must stay bounded');
+  console.log('PASS: all ten elf sprites, face variants, reverse views, cap spring and bounded sprite cache');
+}
 function snapshots(dir){
   const {createCanvas}=require('@napi-rs/canvas');
   fs.mkdirSync(dir,{recursive:true});
@@ -274,5 +304,6 @@ function snapshots(dir){
   console.log('Canvas-only snapshots rendered to '+dir);
 }
 testLogic();
+testSpritePoses();
 const i=process.argv.indexOf('--render-dir');
 if(i!==-1)snapshots(process.argv[i+1]);

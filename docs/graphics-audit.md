@@ -47,3 +47,18 @@ A small scoring-related correction accompanies the animation work: the decorativ
 - Actual Canvas raster samples reviewed at 1x and 2x, including desktop, tall phone, landscape phone and 320-pixel compact layouts; idle, approach/aim, wind-up, collision, settled, rack service and toy event frames.
 
 **Not yet verified on a physical iPhone/Safari or a production web host.** The local code and raster harness tests are not a real browser integration/audio playback test. Before the seasonal launch, run the game in Safari and desktop Chrome, rotate the phone during a match, load custom audio, test touch/keyboard, and then serve it at its intended website path. No production deployment was performed in this branch.
+
+## Follow-up — ragged late-shift sprite pass
+
+The foundation's clean smiling toy sprites were too polished for the intended arcade personality. This focused sprite revision replaces those faces and costumes with ten original, scruffy workshop elves while keeping the same prop/art direction elsewhere.
+
+![Before and after, same phone pin-deck frame](grfx-01-ragged-preview.webp)
+
+[Individual ten-character sprite roster](grfx-01-ragged-roster.webp)
+
+- Distinct grumpy, weary, suspicious and crooked-toothed expressions, asymmetric ears and noses, stubble and scraggly hair.
+- Torn hems, uneven scarves and caps, patched fabric, dull hardware, mismatched work shoes, scuff marks and earthy uniforms.
+- Revised reverse views, worn gloves and cap art complement the existing panic, fallen, turning and spring-cap poses. Existing limbs, anchors, fall geometry, pose timing and collisions are unchanged.
+- Detailed static bodies, caps and facial poses are cached separately and deterministically. Art detail does not require new per-tick surface allocation.
+
+The full GRFX 01 smoke suite still passes, including the 20-roll gutter match and the 12-strike perfect game. Additional sprite tests cover all ten IDs, front/back views, face-state overlap, cap lift, blink/turn cycles and bounded cache reuse. Actual Canvas renders were also inspected at desktop and phone layouts. This pass does **not** change the game rules, scene, Santa, UI, audio or animation timing; character animation polish remains a separate next pass.
