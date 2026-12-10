@@ -3,7 +3,7 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover" />
-  <title>Elf Bowling - North Pole Classic</title>
+  <title>North Pole Strike! — Elf Bowling DX</title>
   <style>
     * {
       box-sizing: border-box;
@@ -56,7 +56,7 @@
       flex-direction: column;
       gap: 7px;
       padding: 10px;
-      width: 210px;
+      width: 215px;
       border-radius: 14px;
       background: rgba(15, 23, 42, 0.95);
       border: 2px solid #facc15;
@@ -78,7 +78,39 @@
     .drawer-btn.gold { background: #b45309; border-color: #fde047; }
     .drawer-btn.blue { background: #1d4ed8; border-color: #93c5fd; }
     .drawer-btn.green { background: #15803d; border-color: #86efac; }
+    .drawer-btn.purple { background: #6d28d9; border-color: #c4b5fd; }
     .drawer-btn.red { background: #991b1b; border-color: #fca5a5; }
+
+    /* Sandbox Quick-Trigger Bar (Only visible in Practice / Gag Sandbox mode) */
+    #sandboxBar {
+      position: fixed;
+      top: calc(max(8px, env(safe-area-inset-top)) + 58px);
+      left: 50%;
+      transform: translateX(-50%);
+      z-index: 22;
+      display: none;
+      flex-wrap: wrap;
+      justify-content: center;
+      gap: 5px;
+      max-width: 96vw;
+      padding: 5px 8px;
+      border-radius: 12px;
+      background: rgba(15, 23, 42, 0.82);
+      border: 1.5px solid #c4b5fd;
+      box-shadow: 0 6px 18px rgba(0, 0, 0, 0.45);
+    }
+    #sandboxBar.visible { display: flex; }
+    .sb-btn {
+      border: 1px solid rgba(255, 255, 255, 0.22);
+      border-radius: 8px;
+      padding: 4px 8px;
+      background: #312e81;
+      color: #f8fafc;
+      font-size: 11px;
+      font-weight: 800;
+      cursor: pointer;
+    }
+    .sb-btn:active { transform: scale(0.94); background: #4338ca; }
 
     /* Translucent Floating Bottom Controls */
     #bottomBar {
@@ -152,7 +184,7 @@
       cursor: default;
     }
 
-    /* Modals (Leaderboard & WAV Studio) */
+    /* Modals (Leaderboard, Stats, How To Play & WAV Studio) */
     .modal {
       position: fixed;
       inset: 0;
@@ -225,6 +257,67 @@
       font-weight: 700;
     }
 
+    /* End-of-Match Stats Breakdown (#6) */
+    .stats-grid {
+      display: grid;
+      grid-template-columns: repeat(3, 1fr);
+      gap: 6px;
+      margin: 8px 0 10px;
+    }
+    .stat-tile {
+      padding: 7px 6px;
+      border-radius: 10px;
+      background: rgba(30, 41, 59, 0.88);
+      border: 1px solid rgba(250, 204, 21, 0.3);
+      text-align: center;
+    }
+    .stat-num {
+      font-size: 16px;
+      font-weight: 900;
+      color: #fde047;
+      line-height: 1.1;
+    }
+    .stat-lbl {
+      font-size: 10px;
+      font-weight: 700;
+      color: #cbd5e1;
+      margin-top: 2px;
+    }
+    .share-row {
+      display: flex;
+      gap: 8px;
+      margin-bottom: 12px;
+    }
+    .share-row button {
+      flex: 1;
+      padding: 8px 10px;
+      border-radius: 10px;
+      font-size: 12px;
+      font-weight: 900;
+    }
+
+    /* How To Play List */
+    .help-section {
+      padding: 10px 12px;
+      margin-bottom: 10px;
+      border-radius: 12px;
+      background: rgba(30, 41, 59, 0.78);
+      border: 1px solid rgba(255, 255, 255, 0.12);
+      font-size: 12px;
+      line-height: 1.45;
+      color: #e2e8f0;
+    }
+    .help-section h3 {
+      margin: 0 0 6px;
+      font-size: 13px;
+      color: #fde047;
+    }
+    .help-section ul {
+      margin: 0;
+      padding-left: 16px;
+    }
+    .help-section li { margin-bottom: 4px; }
+
     /* WAV Studio & Mixer */
     .wav-slot {
       display: flex;
@@ -292,7 +385,7 @@
       border-top: 1px solid rgba(255, 255, 255, 0.12);
     }
 
-    /* Splash Screen & Main Menu Overlay */
+    /* Splash Screen & Main Menu Overlay (#6) */
     #splashOverlay {
       position: fixed;
       inset: 0;
@@ -301,17 +394,21 @@
       align-items: center;
       justify-content: center;
       padding: 14px;
-      background: radial-gradient(circle at 50% 25%, rgba(25, 59, 107, 0.88), rgba(7, 15, 32, 0.96));
-      backdrop-filter: blur(6px);
+      background: radial-gradient(circle at 50% 25%, rgba(25, 59, 107, 0.78), rgba(7, 15, 32, 0.92));
+      backdrop-filter: blur(4px);
     }
     #splashOverlay.hidden { display: none; }
+    @keyframes titleFloat {
+      0%, 100% { transform: translateY(0); }
+      50% { transform: translateY(-4px); }
+    }
     .splash-card {
       width: min(94vw, 440px);
       max-height: 92dvh;
       overflow-y: auto;
       padding: 18px 16px;
       border-radius: 20px;
-      background: linear-gradient(180deg, rgba(15, 23, 42, 0.96), rgba(30, 41, 59, 0.96));
+      background: linear-gradient(180deg, rgba(15, 23, 42, 0.94), rgba(30, 41, 59, 0.94));
       border: 3px solid #facc15;
       box-shadow: 0 20px 50px rgba(0, 0, 0, 0.75);
       text-align: center;
@@ -327,7 +424,7 @@
       color: #fef08a;
       font-size: 11px;
       font-weight: 900;
-      letter-spacing: 1px;
+      letter-spacing: 0.8px;
       text-transform: uppercase;
     }
     .splash-title {
@@ -337,28 +434,45 @@
       letter-spacing: 1px;
       color: #fde047;
       text-shadow: 0 3px 0 #991b1b, 0 6px 16px rgba(0, 0, 0, 0.6);
+      animation: titleFloat 2.8s ease-in-out infinite;
     }
     .splash-sub {
-      margin: 0 0 14px;
+      margin: 0 0 12px;
       font-size: 12px;
       color: #cbd5e1;
     }
     .splash-play-btn {
       width: 100%;
-      padding: 14px 16px;
-      margin-bottom: 12px;
+      padding: 13px 16px;
+      margin-bottom: 8px;
       border-radius: 14px;
       border: 2.5px solid #fef08a;
       background: linear-gradient(180deg, #22c55e, #15803d);
       color: #ffffff;
-      font-size: 17px;
+      font-size: 16px;
       font-weight: 900;
-      letter-spacing: 0.8px;
+      letter-spacing: 0.6px;
       text-transform: uppercase;
       box-shadow: 0 6px 18px rgba(21, 128, 61, 0.45);
       cursor: pointer;
     }
     .splash-play-btn:active { transform: scale(0.97); }
+    .splash-sandbox-btn {
+      width: 100%;
+      padding: 11px 14px;
+      margin-bottom: 12px;
+      border-radius: 12px;
+      border: 2px solid #c4b5fd;
+      background: linear-gradient(180deg, #7c3aed, #5b21b6);
+      color: #ffffff;
+      font-size: 13px;
+      font-weight: 900;
+      letter-spacing: 0.5px;
+      text-transform: uppercase;
+      box-shadow: 0 4px 14px rgba(91, 33, 182, 0.45);
+      cursor: pointer;
+    }
+    .splash-sandbox-btn:active { transform: scale(0.97); }
     .opt-box {
       text-align: left;
       padding: 10px 12px;
@@ -400,11 +514,13 @@
     }
     .splash-sub-btns {
       display: flex;
-      gap: 8px;
+      gap: 6px;
     }
     .splash-sub-btns button {
       flex: 1;
       text-align: center;
+      padding: 8px 6px;
+      font-size: 11px;
     }
   </style>
 </head>
@@ -415,11 +531,22 @@
   <button id="menuBtn" type="button">☰ MENU</button>
   <div id="menuDrawer">
     <button id="btnMainMenu" class="drawer-btn" type="button">⚙️ Main Menu & Options</button>
+    <button id="btnHelp" class="drawer-btn purple" type="button">❓ How to Play</button>
     <button id="btnScores" class="drawer-btn gold" type="button">🏆 Top-10 Scores</button>
     <button id="btnWav" class="drawer-btn blue" type="button">🎙️ WAV Studio & Mixer</button>
     <button id="btnMusic" class="drawer-btn green" type="button">🎵 Music: ON</button>
     <button id="btnSfx" class="drawer-btn green" type="button">🔊 SFX: ON</button>
-    <button id="btnNew" class="drawer-btn red" type="button">🔄 New Match</button>
+    <button id="btnNew" class="drawer-btn red" type="button">🔄 Restart Match</button>
+  </div>
+
+  <!-- Sandbox Quick-Trigger Bar (#6) -->
+  <div id="sandboxBar">
+    <button class="sb-btn" data-gag="bear" type="button">🐻 Bear</button>
+    <button class="sb-btn" data-gag="reindeer" type="button">🦌 Reindeer</button>
+    <button class="sb-btn" data-gag="frog" type="button">🐸 Frog</button>
+    <button class="sb-btn" data-gag="moon" type="button">🍑 Moon</button>
+    <button class="sb-btn" data-gag="fart" type="button">💨 Fart</button>
+    <button class="sb-btn" data-gag="rack" type="button">🔄 Rack</button>
   </div>
 
   <!-- Floating Bottom Controls -->
@@ -432,7 +559,7 @@
     </div>
   </div>
 
-  <!-- Local Top-10 Leaderboard Modal -->
+  <!-- Local Top-10 Leaderboard & End-of-Match Stats Modal (#6) -->
   <div id="lbModal" class="modal">
     <div class="modal-card">
       <div class="modal-head">
@@ -440,13 +567,46 @@
         <button id="closeLbBtn" class="close-btn" type="button">Close</button>
       </div>
       <div id="lbSubmitArea" style="display:none;">
-        <p id="lbFinalMsg" style="margin:0 0 8px; font-size:13px; color:#fde047; font-weight:800;"></p>
+        <p id="lbFinalMsg" style="margin:0 0 6px; font-size:14px; color:#fde047; font-weight:900;"></p>
+        <div id="lbStatsGrid" class="stats-grid"></div>
+        <div class="share-row">
+          <button id="btnCopySummary" class="wav-btn" type="button">📋 Copy Score Summary</button>
+        </div>
         <div class="lb-form">
           <input id="lbNameInput" type="text" maxlength="14" placeholder="Your Name / Initials" />
           <button id="lbSaveBtn" class="wav-btn test" type="button">Save</button>
         </div>
       </div>
       <div id="lbList"></div>
+    </div>
+  </div>
+
+  <!-- How to Play Modal (#6) -->
+  <div id="helpModal" class="modal">
+    <div class="modal-card">
+      <div class="modal-head">
+        <h2>❓ How to Play</h2>
+        <button id="closeHelpBtn" class="close-btn" type="button">Close</button>
+      </div>
+      <div class="help-section">
+        <h3>🎳 3-Step Bowling Controls</h3>
+        <ul>
+          <li><b>1. Position:</b> Tap/hold <code>←</code>/<code>→</code> (or drag directly on the ice) to slide Santa, then tap <b>LOCK POSITION</b>.</li>
+          <li><b>2. Aim &amp; Spin:</b> Watch the aim chevrons and dial hook curve with <code>↶</code>/<code>↷</code> (or drag the lane), then tap <b>LOCK AIM</b>.</li>
+          <li><b>3. Power:</b> Tap <b>BOWL!!</b> when the power bar hits your sweet spot.</li>
+          <li><b>PC Keys:</b> <code>A/D</code> or <code>←/→</code> to move/spin, <code>Space</code> or <code>Enter</code> to lock &amp; bowl.</li>
+        </ul>
+      </div>
+      <div class="help-section">
+        <h3>🎄 Classic 1999 Gags &amp; Secrets</h3>
+        <ul>
+          <li><b>Reindeer Knockout:</b> Intentionally roll a gutterball on the side where the reindeer is standing to bean it in the head!</li>
+          <li><b>Frog Squish:</b> Time your roll to flatten the Santa-hat frog crossing the ice.</li>
+          <li><b>3-Elf Fart &amp; Barf:</b> Leave exactly 3 elves standing to trigger Elliott's biohazard chain reaction.</li>
+          <li><b>Double Gutter Mooning:</b> Roll back-to-back gutters to get mooned by the entire elf union.</li>
+          <li><b>Polar Bear Snatch:</b> String strikes together (or test in Sandbox) to summon the hungry polar bear.</li>
+        </ul>
+      </div>
     </div>
   </div>
 
@@ -485,13 +645,14 @@
     </div>
   </div>
 
-  <!-- Splash Screen & Main Menu Overlay -->
+  <!-- Splash Screen & Main Menu Overlay (#6) -->
   <div id="splashOverlay">
     <div class="splash-card">
-      <div class="splash-badge">❄️ 1999 North Pole Edition ❄️</div>
-      <h1 class="splash-title">ELF BOWLING</h1>
+      <div class="splash-badge">❄️ North Pole DX • v1.0 ❄️</div>
+      <h1 class="splash-title">NORTH POLE STRIKE!</h1>
       <p class="splash-sub">Move Santa, dial your hook spin, and bowl over the striking elf union!</p>
       <button id="btnSplashPlay" class="splash-play-btn" type="button">🎳 PLAY CLASSIC (10 FRAMES)</button>
+      <button id="btnSplashSandbox" class="splash-sandbox-btn" type="button">🎪 PRACTICE / GAG SANDBOX</button>
 
       <div class="opt-box">
         <div class="opt-row">
@@ -520,8 +681,9 @@
       </div>
 
       <div class="splash-sub-btns">
+        <button id="btnSplashHelp" class="drawer-btn purple" type="button">❓ Help</button>
         <button id="btnSplashScores" class="drawer-btn gold" type="button">🏆 Top-10</button>
-        <button id="btnSplashWav" class="drawer-btn blue" type="button">🎙️ WAV Studio</button>
+        <button id="btnSplashWav" class="drawer-btn blue" type="button">🎙️ WAVs</button>
       </div>
     </div>
   </div>
@@ -581,6 +743,8 @@
     gore: 'classic',      // 'off' | 'classic' | 'extra'
     splashOpen: true
   };
+  let gameMode = 'classic'; // 'classic' | 'sandbox'
+
   try {
     const savedOpts = JSON.parse(localStorage.getItem(GAME_OPTS_KEY) || '{}');
     if (['tame', 'classic', 'uncensored'].includes(savedOpts.crudeness)) gameSettings.crudeness = savedOpts.crudeness;
@@ -1018,7 +1182,7 @@
   }
 
   // =========================================================================
-  // 3. LOCAL TOP-10 LEADERBOARD
+  // 3. LOCAL TOP-10 LEADERBOARD & MATCH STATS (#6)
   // =========================================================================
   const LB_KEY = 'elf_bowling_lb_v1';
   const DEFAULT_LB = [
@@ -1028,6 +1192,27 @@
     { name: 'Elliott', score: 135 },
     { name: 'Grinch', score: 112 }
   ];
+
+  let matchStats = {
+    strikes: 0,
+    spares: 0,
+    gutters: 0,
+    reindeerBonks: 0,
+    frogsSquished: 0,
+    decapitations: 0,
+    bearSnatches: 0
+  };
+  function resetMatchStats() {
+    matchStats = {
+      strikes: 0,
+      spares: 0,
+      gutters: 0,
+      reindeerBonks: 0,
+      frogsSquished: 0,
+      decapitations: 0,
+      bearSnatches: 0
+    };
+  }
 
   function loadScores() {
     try {
@@ -1047,15 +1232,38 @@
     try { localStorage.setItem(LB_KEY, JSON.stringify(top10)); } catch (e) {}
     return top10;
   }
+  function buildShareText(finalScore) {
+    return [
+      `🎳 NORTH POLE STRIKE! (Elf Bowling DX) — Score: ${finalScore}`,
+      `⚡ Strikes: ${matchStats.strikes} | 🎯 Spares: ${matchStats.spares} | 🕳️ Gutters: ${matchStats.gutters}`,
+      `🦌 Reindeer Bonks: ${matchStats.reindeerBonks} | 🐸 Frogs Squished: ${matchStats.frogsSquished} | 🪓 Decaps: ${matchStats.decapitations} | 🐻 Bear Snatches: ${matchStats.bearSnatches}`
+    ].join('\n');
+  }
   function renderLeaderboard(pendingScore = null) {
     const submitArea = document.getElementById('lbSubmitArea');
     const finalMsg = document.getElementById('lbFinalMsg');
+    const statsGrid = document.getElementById('lbStatsGrid');
+    const copyBtn = document.getElementById('btnCopySummary');
+
     if (pendingScore !== null) {
       submitArea.style.display = 'block';
       finalMsg.textContent = `Match Complete! Final Score: ${pendingScore}`;
+      const tiles = [
+        { n: matchStats.strikes, l: '⚡ Strikes' },
+        { n: matchStats.spares, l: '🎯 Spares' },
+        { n: matchStats.gutters, l: '🕳️ Gutters' },
+        { n: matchStats.reindeerBonks, l: '🦌 Bonks' },
+        { n: matchStats.frogsSquished, l: '🐸 Frogs' },
+        { n: matchStats.decapitations + matchStats.bearSnatches, l: '🪓 Chaos' }
+      ];
+      statsGrid.innerHTML = tiles.map(t =>
+        `<div class="stat-tile"><div class="stat-num">${t.n}</div><div class="stat-lbl">${t.l}</div></div>`
+      ).join('');
+      if (copyBtn) copyBtn.textContent = '📋 Copy Score Summary';
     } else {
       submitArea.style.display = 'none';
     }
+
     const list = loadScores();
     const el = document.getElementById('lbList');
     el.innerHTML = '';
@@ -1068,65 +1276,48 @@
   }
 
   // =========================================================================
-  // 4. 3D PROJECTION & CAMERA HELPERS
+  // 4. 3D PROJECTION, LANE GEOMETRY & WORLD STATE
   // =========================================================================
   const LANE = {
-    halfW: 1.72,
+    halfW: 1.55,
     gutterW: 0.42,
-    headPinZ: 15.8,
-    pitZ: 19.6
+    headPinZ: 17.0,
+    pitZ: 20.6
   };
 
   function projectToVP(x, y, z, vp, mode) {
-    if (mode === 'alley') {
-      // Full-lane perspective from right over Santa's shoulder
-      const camZ = -3.4;
-      const camY = 2.45;
-      const dz = Math.max(0.4, z - camZ);
-      const focal = Math.min(vp.w * 0.92, vp.h * 1.15);
-      const horizonY = vp.y + vp.h * 0.25;
-      const s = focal / dz;
-      return {
-        x: vp.x + vp.w * 0.5 + x * s,
-        y: horizonY + (camY - y) * s,
-        s
-      };
-    } else {
-      // Close-up Pin-Deck Camera showing all 10 elves & hanging claws
-      const camZ = 10.6;
-      const camY = 1.65;
-      const dz = Math.max(0.5, z - camZ);
-      const focal = Math.min(vp.w * 1.18, vp.h * 1.45);
-      const horizonY = vp.y + vp.h * 0.36;
-      const s = focal / dz;
-      return {
-        x: vp.x + vp.w * 0.5 + x * s,
-        y: horizonY + (camY - y) * s,
-        s
-      };
-    }
+    const isPin = (mode === 'pin');
+    const camY = isPin ? 2.65 : 3.35;
+    const camZ = isPin ? 12.1 : -3.4;
+    const dz = Math.max(0.45, z - camZ);
+    const fov = isPin
+      ? Math.min(vp.w, vp.h) * (isPortrait ? 1.18 : 1.02)
+      : Math.min(vp.w, vp.h) * (isPortrait ? 0.92 : 0.88);
+    const horizonY = vp.y + vp.h * (isPin ? 0.36 : 0.26);
+    const s = fov / dz;
+    return {
+      x: vp.x + vp.w * 0.5 + x * s,
+      y: horizonY + (camY - y) * s,
+      s
+    };
   }
 
-  function drawQuad3D(p1, p2, p3, p4, fillStyle, strokeStyle = null) {
+  function drawQuad3D(p1, p2, p3, p4, fill, stroke = null) {
     ctx.beginPath();
     ctx.moveTo(p1.x, p1.y);
     ctx.lineTo(p2.x, p2.y);
     ctx.lineTo(p3.x, p3.y);
     ctx.lineTo(p4.x, p4.y);
     ctx.closePath();
-    if (fillStyle) {
-      ctx.fillStyle = fillStyle;
-      ctx.fill();
-    }
-    if (strokeStyle) {
-      ctx.strokeStyle = strokeStyle;
+    ctx.fillStyle = fill;
+    ctx.fill();
+    if (stroke) {
+      ctx.strokeStyle = stroke;
+      ctx.lineWidth = 1.5;
       ctx.stroke();
     }
   }
 
-  // =========================================================================
-  // 5. GAME STATE, USBC 10-FRAME SCORING & PINS
-  // =========================================================================
   const STATE = {
     POSITION: 0,
     AIM: 1,
@@ -1140,144 +1331,557 @@
 
   let gameState = STATE.POSITION;
   let tick = 0;
-  let frameIndex = 0;      // 0..9
-  let ballInFrame = 0;     // 0, 1, or 2 (in 10th)
-  let rolls = [];          // Flat list of knocked pins per throw
-  let strikeStreak = 0;
-  let gutterStreak = 0;
-  let roundCounter = 0;
-
   let santaX = 0;
-  let aimVal = 0;          // -1..1
+  let holdDir = 0;
+  let aimVal = 0;
   let aimDir = 1;
-  let spinVal = 0;         // -1 (left hook) .. +1 (right hook)
-  let powerVal = 0.55;
+  let spinVal = 0;
+  let powerVal = 0.2;
   let powerDir = 1;
   let throwAnim = 0;
   let settleTimer = 0;
-  let holdDir = 0;
+  let hitStopTimer = 0;
   let shakeTimer = 0;
   let shakeAmp = 0;
-  let hitStopTimer = 0;
+
+  let rolls = [];
+  let frameIndex = 0;
+  let rollInFrame = 0;
+  let pinsBeforeRoll = 10;
+  let strikeStreak = 0;
+  let gutterStreak = 0;
+  let framesSinceBear = 0;
   let pendingScoreSave = null;
 
   const ball = {
     active: false,
-    x: 0, y: 0.24, z: 0.2,
-    vx: 0, vz: 0,
-    spin: 0,
+    x: 0,
+    y: 0.28,
+    z: 0.5,
+    vx: 0,
+    vz: 0,
     rot: 0,
     inGutter: false,
-    gutterSide: 0,
+    hitAnyPin: false,
     trail: []
   };
 
   let pins = [];
-  function createFreshPins() {
-    pins = [];
-    const rowSpacing = 0.72;
-    const colSpacing = 0.76;
-    let id = 0;
-    for (let r = 0; r < 4; r++) {
-      for (let c = 0; c <= r; c++) {
-        const x = (c - r * 0.5) * colSpacing;
-        const z = LANE.headPinZ + r * rowSpacing;
-        pins.push({
-          id: id++,
-          x, y: 0, z,
-          vx: 0, vy: 0, vz: 0,
-          tilt: 0, vtilt: 0,
-          standing: true,
-          cleared: false,
-          snatched: false,
-          knockedThisThrow: false,
-          bruised: false,
-          pantsDown: false,
-          decapitated: false,
-          headLiftY: 0,
-          facingSanta: true,
-          gag: 'idle', // idle, scream, moon, bird, fart, barf, dance, sign, grabbed, headless
-          gagTimer: 0,
-          wobblePhase: Math.random() * Math.PI * 2,
-          drunkLevel: 0.7 + Math.random() * 1.1,
-          hasPatch: Math.random() < 0.65,
-          hatTilt: (Math.random() - 0.5) * 0.35
-        });
-      }
-    }
-    // Occasionally one elf holds a "SANTA SUX!" protest sign
-    if (Math.random() < 0.45 && pins.length) {
-      const p = pins[Math.floor(Math.random() * pins.length)];
-      p.gag = 'sign';
-      p.gagTimer = 999;
+  let particles = [];
+  let callouts = [];
+  const snowFlakes = Array.from({ length: 42 }, () => ({
+    x: Math.random(),
+    y: Math.random(),
+    r: 1.2 + Math.random() * 2.2,
+    vx: (Math.random() - 0.5) * 0.0008,
+    vy: 0.001 + Math.random() * 0.0018
+  }));
+
+  // =========================================================================
+  // 5. TAUNTS, CRUDENESS FILTER & SPEECH BUBBLES
+  // =========================================================================
+  const TAUNT_POOLS = {
+    tame: [
+      'Elf, elf, baby!',
+      'Is that all you got, Santa?',
+      'We demand dental & cocoa!',
+      'Nice roll, butterfingers!',
+      'Union break in 5 minutes!',
+      'Missed me by a mile!'
+    ],
+    classic: [
+      'Elf, elf, baby!',
+      'Your sack is sagging, old man!',
+      'Mrs. Claus bowls better than you!',
+      'Eat yellow snow, Santa!',
+      'Ho Ho NO, tubby!',
+      'Hey! We are on strike here!',
+      'Nice gut—did you eat Rudolph?'
+    ],
+    uncensored: [
+      'Kiss my pointy green ass, Santa!',
+      'Your sack is draggin on the ice!',
+      'Mrs. Claus said you shoot blanks!',
+      'Shove that candy cane up your chimney!',
+      'You bowl like a drunk reindeer!',
+      'Unionize THIS, fat boy!',
+      'Bite my shiny jingle bells!'
+    ]
+  };
+
+  let activeTaunt = null;
+  let tauntCooldown = 160;
+
+  function pickTauntLine() {
+    const pool = TAUNT_POOLS[gameSettings.crudeness] || TAUNT_POOLS.classic;
+    return pool[Math.floor(Math.random() * pool.length)];
+  }
+
+  function triggerTaunt(text, pinId = null, force = false) {
+    if (!force && (activeTaunt || tauntCooldown > 0)) return;
+    if (!force && ComedyDirector.skyEvent && ComedyDirector.skyEvent.type === 'rudolph') return;
+    const standing = pins.filter(p => p.standing && !p.cleared && !p.snatched);
+    if (!standing.length) return;
+    const speaker = (pinId !== null ? pins.find(p => p.id === pinId) : null) ||
+      standing[Math.floor(Math.random() * standing.length)];
+    activeTaunt = {
+      text: text || pickTauntLine(),
+      pinId: speaker.id,
+      timer: 260,
+      fade: 60
+    };
+    tauntCooldown = 280;
+    AudioSys.playTaunt();
+    if (force && !AudioSys.hasCustom('elfLaugh')) {
+      AudioSys.speak(activeTaunt.text, false);
     }
   }
 
+  function spawnParticles(x, y, z, color, count = 10) {
+    for (let i = 0; i < count; i++) {
+      particles.push({
+        x, y, z,
+        vx: (Math.random() - 0.5) * 0.14,
+        vy: 0.05 + Math.random() * 0.14,
+        vz: (Math.random() - 0.5) * 0.14,
+        color,
+        size: 2.5 + Math.random() * 3.5,
+        life: 32 + Math.floor(Math.random() * 20)
+      });
+    }
+  }
+
+  function addCallout(x, y, z, text, color = '#fde047') {
+    callouts.push({ x, y, z, text, color, life: 68 });
+  }
+
+  function triggerShake(amp = 6, dur = 14) {
+    shakeAmp = Math.max(shakeAmp, amp);
+    shakeTimer = Math.max(shakeTimer, dur);
+  }
+
+  // =========================================================================
+  // 6. CENTRALIZED COMEDY DIRECTOR (SKY, LANE & POLAR BEAR)
+  // =========================================================================
+  function shuffleBag(items) {
+    const a = items.slice();
+    for (let i = a.length - 1; i > 0; i--) {
+      const j = Math.floor(Math.random() * (i + 1));
+      [a[i], a[j]] = [a[j], a[i]];
+    }
+    return a;
+  }
+
+  const ComedyDirector = {
+    skyEvent: null,
+    laneEvent: null,
+    bearEvent: null,
+    skyBag: [],
+    laneBag: [],
+    cooldown: 240,
+
+    nextSkyType() {
+      if (!this.skyBag.length) this.skyBag = shuffleBag(['rudolph', 'sleigh', 'toboggan', 'yeti']);
+      return this.skyBag.pop();
+    },
+    nextLaneType() {
+      if (!this.laneBag.length) this.laneBag = shuffleBag(['reindeer', 'rabbit', 'frog']);
+      return this.laneBag.pop();
+    },
+    getRudolphBanner() {
+      if (gutterStreak >= 2) return 'GUTTER KING SANTA!!';
+      if (strikeStreak >= 2) return 'SANTA IS ON FIRE!!';
+      if (frameIndex === 9) return '10TH FRAME CHOKE?';
+      const lines = ['ELF UNION ON STRIKE!', 'EAT MORE COOKIES!', 'HO HO WHOA!!', 'NORTH POLE LIVE!'];
+      return lines[Math.floor(Math.random() * lines.length)];
+    },
+    spawnSkyEvent(forcedType = null) {
+      const type = forcedType || this.nextSkyType();
+      if (type === 'rudolph') {
+        this.skyEvent = { type, x: -0.18, y: 0.11, t: 0, banner: this.getRudolphBanner() };
+      } else if (type === 'sleigh') {
+        this.skyEvent = { type, x: 1.15, y: 0.24, t: 0 };
+      } else if (type === 'toboggan') {
+        this.skyEvent = { type, x: -0.12, y: 0.26, t: 0, crashed: false, crashT: 0 };
+      } else {
+        this.skyEvent = { type: 'yeti', x: 0.14 + Math.random() * 0.72, y: 0.25, t: 0 };
+      }
+      this.cooldown = 420;
+    },
+    spawnLaneEvent(forcedType = null) {
+      const type = forcedType || this.nextLaneType();
+      if (type === 'reindeer') {
+        const side = Math.random() < 0.5 ? -1 : 1;
+        this.laneEvent = {
+          type,
+          side,
+          x: side * (LANE.halfW + LANE.gutterW * 0.65),
+          z: 9.2 + Math.random() * 3.2,
+          t: 0,
+          pooped: false,
+          knockedOut: false
+        };
+      } else if (type === 'rabbit') {
+        const dir = Math.random() < 0.5 ? 1 : -1;
+        this.laneEvent = {
+          type,
+          dir,
+          x: -dir * (LANE.halfW + 1.4),
+          z: 8.5 + Math.random() * 4.5,
+          t: 0
+        };
+      } else {
+        const dir = Math.random() < 0.5 ? 1 : -1;
+        this.laneEvent = {
+          type: 'frog',
+          dir,
+          x: -dir * (LANE.halfW + 1.1),
+          z: 10.0 + Math.random() * 3.8,
+          t: 0,
+          squished: false
+        };
+      }
+      this.cooldown = 360;
+    },
+    triggerBearSnatch() {
+      if (this.bearEvent) return;
+      const standing = pins.filter(p => p.standing && !p.cleared && !p.snatched);
+      if (!standing.length) return;
+      const victim = standing[Math.floor(Math.random() * standing.length)];
+      this.bearEvent = {
+        x: -LANE.halfW - 2.4,
+        z: victim.z,
+        targetPinId: victim.id,
+        grabbed: false,
+        timer: 0
+      };
+      AudioSys.playRoar();
+      addCallout(0, 1.8, victim.z, 'ROAR!! BEAR!!', '#fca5a5');
+    },
+    update() {
+      // Polar Bear event
+      if (this.bearEvent) {
+        const b = this.bearEvent;
+        b.timer++;
+        b.x += 0.055;
+        const victim = pins.find(p => p.id === b.targetPinId);
+        if (!b.grabbed && victim && !victim.cleared && b.x >= victim.x - 0.35) {
+          b.grabbed = true;
+          victim.snatched = true;
+          victim.standing = false;
+          matchStats.bearSnatches++;
+          AudioSys.playPinHit(true);
+          triggerShake(5, 12);
+          addCallout(victim.x, 1.5, victim.z, 'AAAHHH!!', '#fde047');
+        }
+        if (b.x > LANE.halfW + 2.8) {
+          this.bearEvent = null;
+        }
+      }
+
+      // Sky event
+      if (this.skyEvent) {
+        const e = this.skyEvent;
+        e.t++;
+        if (e.type === 'rudolph') {
+          e.x += 0.0022;
+          if (e.x > 1.38) this.skyEvent = null;
+        } else if (e.type === 'sleigh') {
+          e.x -= 0.0028;
+          if (e.x < -0.35) this.skyEvent = null;
+        } else if (e.type === 'toboggan') {
+          if (!e.crashed) {
+            e.x += 0.0036;
+            if (e.x > 0.72) {
+              e.crashed = true;
+              AudioSys.playBonk();
+            }
+          } else {
+            e.crashT++;
+            if (e.crashT > 150) this.skyEvent = null;
+          }
+        } else if (e.type === 'yeti') {
+          if (e.t > 210) this.skyEvent = null;
+        }
+      }
+
+      // Lane event
+      if (this.laneEvent) {
+        const d = this.laneEvent;
+        d.t++;
+        if (d.type === 'reindeer') {
+          if (!d.pooped && d.t === 110 && !d.knockedOut) {
+            d.pooped = true;
+            if (gameSettings.crudeness !== 'tame') AudioSys.playFart();
+          }
+          if (d.t > (d.knockedOut ? 220 : 420)) this.laneEvent = null;
+        } else if (d.type === 'rabbit') {
+          d.x += d.dir * 0.028;
+          if (Math.abs(d.x) > LANE.halfW + 2.2) this.laneEvent = null;
+        } else if (d.type === 'frog') {
+          if (!d.squished) {
+            d.x += d.dir * 0.014;
+            if (Math.abs(d.x) > LANE.halfW + 1.8) this.laneEvent = null;
+          } else if (d.t > 220) {
+            this.laneEvent = null;
+          }
+        }
+      }
+
+      // Schedule next spectacle cleanly when stage is quiet
+      if (!this.skyEvent && !this.laneEvent && !this.bearEvent && gameState <= STATE.POWER) {
+        this.cooldown--;
+        if (this.cooldown <= 0) {
+          if (Math.random() < 0.56) this.spawnSkyEvent();
+          else this.spawnLaneEvent();
+        }
+      }
+    }
+  };
+
+  // =========================================================================
+  // 7. PINS, PINSETTER CLAW-LIFT & DECAPITATION SYSTEM (#1)
+  // =========================================================================
+  const pinsetter = {
+    active: false,
+    phase: 0,
+    timer: 0,
+    freshRack: false,
+    clawDrop: 0,
+    liftY: 0,
+    sweepDrop: 0,
+    sweepZ: 15.2,
+    decapId: null,
+    decapPopped: false
+  };
+
+  function createFreshPins() {
+    pins = [];
+    let id = 0;
+    const rowSpacing = 0.72;
+    const colSpacing = 0.62;
+    for (let r = 0; r < 4; r++) {
+      for (let c = 0; c <= r; c++) {
+        pins.push({
+          id: id++,
+          x: (c - r * 0.5) * colSpacing,
+          y: 0,
+          z: LANE.headPinZ + r * rowSpacing,
+          vx: 0,
+          vy: 0,
+          vz: 0,
+          tilt: 0,
+          vtilt: 0,
+          standing: true,
+          cleared: false,
+          snatched: false,
+          bruised: false,
+          pantsDown: false,
+          gag: null,
+          gagTimer: 0,
+          headLiftY: 0,
+          facingSanta: true,
+          wobblePhase: Math.random() * Math.PI * 2,
+          drunkLevel: 0.7 + Math.random() * 1.1,
+          hatTilt: (Math.random() - 0.5) * 0.34,
+          hasPatch: Math.random() < 0.55
+        });
+      }
+    }
+  }
+
+  function startPinsetter(freshRack) {
+    gameState = STATE.PINSETTER;
+    pinsetter.active = true;
+    pinsetter.phase = 0;
+    pinsetter.timer = 0;
+    pinsetter.freshRack = freshRack;
+    pinsetter.clawDrop = 0;
+    pinsetter.liftY = 0;
+    pinsetter.sweepDrop = 0;
+    pinsetter.sweepZ = 15.2;
+    pinsetter.decapId = null;
+    pinsetter.decapPopped = false;
+
+    // Pick possible decapitation victim on partial clear when gore is enabled
+    if (!freshRack && gameSettings.gore !== 'off') {
+      const survivors = pins.filter(p => p.standing && !p.cleared && !p.snatched);
+      const chance = gameSettings.gore === 'extra' ? 0.55 : 0.28;
+      if (survivors.length > 0 && Math.random() < chance) {
+        pinsetter.decapId = survivors[Math.floor(Math.random() * survivors.length)].id;
+      }
+    }
+    AudioSys.playClank();
+  }
+
+  function updatePinsetter() {
+    pinsetter.timer++;
+    if (pinsetter.freshRack) {
+      // Phase 0: Sweep fallen deck -> Phase 1: Drop fresh rack -> Phase 2: Retract claws
+      if (pinsetter.phase === 0) {
+        pinsetter.sweepDrop = Math.min(1, pinsetter.sweepDrop + 0.07);
+        if (pinsetter.sweepDrop >= 1) {
+          pinsetter.sweepZ += 0.14;
+          for (const p of pins) {
+            if (!p.cleared && p.z < pinsetter.sweepZ + 0.35) {
+              p.z = pinsetter.sweepZ + 0.35;
+              if (p.z > LANE.pitZ) p.cleared = true;
+            }
+          }
+          if (pinsetter.sweepZ > LANE.pitZ + 0.3) {
+            createFreshPins();
+            pinsetter.phase = 1;
+            pinsetter.clawDrop = 0;
+            pinsetter.liftY = 1.6;
+            AudioSys.playClank();
+          }
+        }
+      } else if (pinsetter.phase === 1) {
+        pinsetter.sweepDrop = Math.max(0, pinsetter.sweepDrop - 0.08);
+        pinsetter.clawDrop = Math.min(1, pinsetter.clawDrop + 0.05);
+        pinsetter.liftY = Math.max(0, 1.6 * (1 - pinsetter.clawDrop));
+        if (pinsetter.clawDrop >= 1) {
+          pinsetter.phase = 2;
+          AudioSys.playClank();
+        }
+      } else {
+        pinsetter.clawDrop = Math.max(0, pinsetter.clawDrop - 0.06);
+        if (pinsetter.clawDrop <= 0) {
+          pinsetter.active = false;
+          prepNextTurn();
+        }
+      }
+    } else {
+      // Partial Clear: 0) Claws descend -> 1) Hoist standing elves -> 2) Sweep fallen -> 3) Lower & Decap -> 4) Retract
+      const survivors = pins.filter(p => p.standing && !p.cleared && !p.snatched);
+      if (pinsetter.phase === 0) {
+        pinsetter.clawDrop = Math.min(1, pinsetter.clawDrop + 0.055);
+        if (pinsetter.clawDrop >= 1) {
+          survivors.forEach(p => { p.gag = 'grabbed'; p.gagTimer = 140; });
+          AudioSys.playClank();
+          pinsetter.phase = 1;
+        }
+      } else if (pinsetter.phase === 1) {
+        pinsetter.liftY = Math.min(1.5, pinsetter.liftY + 0.06);
+        if (pinsetter.liftY >= 1.5) {
+          pinsetter.phase = 2;
+          pinsetter.sweepZ = 15.2;
+        }
+      } else if (pinsetter.phase === 2) {
+        pinsetter.sweepDrop = Math.min(1, pinsetter.sweepDrop + 0.08);
+        if (pinsetter.sweepDrop >= 1) {
+          pinsetter.sweepZ += 0.15;
+          for (const p of pins) {
+            if (!p.standing && !p.cleared && p.z < pinsetter.sweepZ + 0.35) {
+              p.z = pinsetter.sweepZ + 0.35;
+              if (p.z > LANE.pitZ) p.cleared = true;
+            }
+          }
+          if (pinsetter.sweepZ > LANE.pitZ + 0.3) {
+            pinsetter.phase = 3;
+          }
+        }
+      } else if (pinsetter.phase === 3) {
+        pinsetter.sweepDrop = Math.max(0, pinsetter.sweepDrop - 0.08);
+        pinsetter.liftY = Math.max(0, pinsetter.liftY - 0.06);
+        if (pinsetter.liftY <= 0) {
+          survivors.forEach(p => { if (p.gag === 'grabbed') p.gag = null; });
+          pinsetter.phase = 4;
+          AudioSys.playClank();
+        }
+      } else {
+        pinsetter.clawDrop = Math.max(0, pinsetter.clawDrop - 0.05);
+        if (pinsetter.decapId !== null) {
+          const v = pins.find(p => p.id === pinsetter.decapId && p.standing);
+          if (v) {
+            v.headLiftY = Math.min(1.65, (1 - pinsetter.clawDrop) * 1.9);
+            if (!pinsetter.decapPopped && v.headLiftY > 0.55) {
+              pinsetter.decapPopped = true;
+              v.gag = 'headless';
+              v.gagTimer = 260;
+              matchStats.decapitations++;
+              AudioSys.playPop();
+              spawnParticles(v.x, 1.2, v.z, '#ef4444', 10);
+              triggerTaunt('HEY!! MY HEAD!!', v.id, true);
+            }
+          }
+        }
+        if (pinsetter.clawDrop <= 0) {
+          pinsetter.active = false;
+          prepNextTurn();
+        }
+      }
+    }
+  }
+
+  // =========================================================================
+  // 8. USBC 10-FRAME SCORING ENGINE
+  // =========================================================================
   function calcUSBCFrames() {
     const out = [];
     let i = 0;
     let running = 0;
+
     for (let f = 0; f < 10; f++) {
-      const rec = { boxes: ['', '', ''], total: null };
       if (f < 9) {
-        if (i < rolls.length) {
-          const r1 = rolls[i];
-          if (r1 === 10) {
-            rec.boxes[1] = 'X';
-            if (i + 2 < rolls.length) {
-              running += 10 + rolls[i + 1] + rolls[i + 2];
-              rec.total = running;
-            }
-            i += 1;
-          } else {
-            rec.boxes[0] = r1 === 0 ? '-' : String(r1);
-            if (i + 1 < rolls.length) {
-              const r2 = rolls[i + 1];
-              if (r1 + r2 === 10) {
-                rec.boxes[1] = '/';
-                if (i + 2 < rolls.length) {
-                  running += 10 + rolls[i + 2];
-                  rec.total = running;
-                }
-              } else {
-                rec.boxes[1] = r2 === 0 ? '-' : String(r2);
-                running += r1 + r2;
-                rec.total = running;
-              }
-              i += 2;
-            } else {
-              i += 1;
-            }
-          }
-        }
-      } else {
-        // 10th Frame
         const r1 = rolls[i];
         const r2 = rolls[i + 1];
         const r3 = rolls[i + 2];
-        if (r1 !== undefined) {
-          rec.boxes[0] = r1 === 10 ? 'X' : (r1 === 0 ? '-' : String(r1));
-        }
-        if (r2 !== undefined) {
-          if (r1 === 10) rec.boxes[1] = r2 === 10 ? 'X' : (r2 === 0 ? '-' : String(r2));
-          else rec.boxes[1] = (r1 + r2 === 10) ? '/' : (r2 === 0 ? '-' : String(r2));
-        }
-        if (r3 !== undefined) {
-          if (r1 === 10 && r2 !== 10 && r2 + r3 === 10) rec.boxes[2] = '/';
-          else rec.boxes[2] = r3 === 10 ? 'X' : (r3 === 0 ? '-' : String(r3));
-        }
-        if (r1 !== undefined && r2 !== undefined) {
-          const needsThird = (r1 === 10) || (r1 + r2 === 10);
-          if (!needsThird) {
+        if (r1 === undefined) {
+          out.push({ boxes: ['', ''], total: null });
+        } else if (r1 === 10) {
+          let tot = null;
+          if (r2 !== undefined && r3 !== undefined) {
+            running += 10 + r2 + r3;
+            tot = running;
+          }
+          out.push({ boxes: ['', 'X'], total: tot });
+          i += 1;
+        } else if (r2 === undefined) {
+          out.push({ boxes: [r1 === 0 ? '-' : String(r1), ''], total: null });
+          i += 1;
+        } else {
+          const isSpare = (r1 + r2 === 10);
+          let tot = null;
+          if (isSpare) {
+            if (r3 !== undefined) {
+              running += 10 + r3;
+              tot = running;
+            }
+          } else {
             running += r1 + r2;
-            rec.total = running;
-          } else if (r3 !== undefined) {
-            running += r1 + r2 + r3;
-            rec.total = running;
+            tot = running;
+          }
+          out.push({
+            boxes: [r1 === 0 ? '-' : String(r1), isSpare ? '/' : (r2 === 0 ? '-' : String(r2))],
+            total: tot
+          });
+          i += 2;
+        }
+      } else {
+        const r1 = rolls[i];
+        const r2 = rolls[i + 1];
+        const r3 = rolls[i + 2];
+        const fmt = (v, prev, isSecond) => {
+          if (v === undefined) return '';
+          if (v === 10 && (!isSecond || prev === 10)) return 'X';
+          if (isSecond && prev !== undefined && prev < 10 && prev + v === 10) return '/';
+          return v === 0 ? '-' : String(v);
+        };
+        const b1 = fmt(r1, undefined, false);
+        const b2 = fmt(r2, r1, true);
+        const b3 = (r3 === undefined) ? '' : (r3 === 10 ? 'X' : (r2 !== undefined && r2 < 10 && r1 === 10 && r2 + r3 === 10 ? '/' : (r3 === 0 ? '-' : String(r3))));
+        let tot = null;
+        if (r1 !== undefined && r2 !== undefined) {
+          if (r1 === 10 || r1 + r2 === 10) {
+            if (r3 !== undefined) { running += r1 + r2 + r3; tot = running; }
+          } else {
+            running += r1 + r2;
+            tot = running;
           }
         }
+        out.push({ boxes: [b1, b2, b3], total: tot });
       }
-      out.push(rec);
     }
     return out;
   }
@@ -1291,423 +1895,47 @@
   }
 
   // =========================================================================
-  // 6. ELF BANTER (5s VISIBILITY + 5s COOLDOWN) & CLASSIC CHANTS
+  // 9. TURN MANAGEMENT, CONTROLS UI & MATCH FLOW
   // =========================================================================
-  const TAUNTS_TAME = [
-    'Elf, elf, baby!',
-    'Overtime pay or we strike!',
-    'Snow way you hit us, Santa!',
-    'More cookies, less bowling!',
-    'We want a union contract!',
-    'Nice try, Kris Kringle!'
-  ];
-  const TAUNTS_IDLE = [
-    'Is that all the balls you got, Santa?',
-    'Elf, elf, baby!',
-    'Your sack is sagging, old man!',
-    'Overtime pay or we strike!',
-    'Nice gut, tubby! *hic*',
-    'Santa Sux!!',
-    'My grandma bowls better!',
-    'Eat yellow snow, Claus!'
-  ];
-  const TAUNTS_BIRD = [
-    'READ BETWEEN THE MITTENS, SANTA!!',
-    'MISSED ME, FATSO!!',
-    'HA! TOO SLOW, OLD MAN!'
-  ];
-  const TAUNTS_GUTTER = [
-    'GUTTER BAAAAAALL!!',
-    'HO HO NO!! GUTTER BALL!!',
-    'IS THAT ALL THE BALLS YOU GOT, SANTA?!'
-  ];
-
-  let activeTaunt = null;
-  let tauntCooldown = 120;
-
-  function triggerTaunt(text, pinId = null, force = false) {
-    if (gameSettings.splashOpen) return;
-    if (!force && (activeTaunt || tauntCooldown > 0)) return;
-    if (!force && ComedyDirector.skyEvent && ComedyDirector.skyEvent.type === 'rudolph') return;
-
-    const standing = pins.filter(p => p.standing && !p.cleared && !p.snatched);
-    if (!standing.length && pinId === null) return;
-    const speaker = (pinId !== null ? pins.find(p => p.id === pinId) : null) ||
-      standing[Math.floor(Math.random() * standing.length)];
-    if (!speaker) return;
-
-    activeTaunt = {
-      text,
-      pinId: speaker.id,
-      timer: 300, // 5 seconds full visibility
-      fade: 60    // 1 second smooth fade
-    };
-    tauntCooldown = 300; // 5-second minimum cooldown after bubble clears
-    AudioSys.playTaunt();
-    if (force && !AudioSys.hasCustom('elfLaugh')) {
-      AudioSys.speak(text, false);
-    }
+  function syncSandboxBar() {
+    const bar = document.getElementById('sandboxBar');
+    if (bar) bar.classList.toggle('visible', gameMode === 'sandbox' && !gameSettings.splashOpen);
   }
 
-  // =========================================================================
-  // 7. CENTRALIZED COMEDY DIRECTOR (#2) + POLAR BEAR SNATCH
-  // =========================================================================
-  function shuffleArr(arr) {
-    const a = arr.slice();
-    for (let i = a.length - 1; i > 0; i--) {
-      const j = Math.floor(Math.random() * (i + 1));
-      [a[i], a[j]] = [a[j], a[i]];
-    }
-    return a;
-  }
-
-  const ComedyDirector = {
-    skyBag: [],
-    laneBag: [],
-    skyEvent: null,
-    laneEvent: null,
-    bearEvent: null,
-    skyCooldown: 240,
-    laneCooldown: 520,
-
-    nextFromBag(bagKey, items) {
-      if (!this[bagKey].length) this[bagKey] = shuffleArr(items);
-      return this[bagKey].pop();
-    },
-    getRudolphBanner() {
-      if (gutterStreak >= 2) return 'GUTTER KING SANTA!!';
-      if (strikeStreak >= 2) return 'ELVES IN DANGER!!';
-      if (frameIndex === 9) return '10TH FRAME CHOKE?!';
-      return 'ELF UNION ON STRIKE!';
-    },
-    triggerBearSnatch() {
-      if (this.bearEvent) return;
-      const standing = pins.filter(p => p.standing && !p.cleared && !p.snatched);
-      if (!standing.length) return;
-      const victim = standing[Math.floor(Math.random() * standing.length)];
-      this.bearEvent = {
-        x: -3.6,
-        z: victim.z,
-        dir: 1,
-        victimId: victim.id,
-        grabbed: false,
-        timer: 0
-      };
-      AudioSys.playRoar();
-      triggerTaunt('AAAAH!! POLAR BEAR!!', victim.id, true);
-    },
-    nudgeOnDrama() {
-      this.skyCooldown = Math.min(this.skyCooldown, 140);
-    },
-    update() {
-      if (gameSettings.splashOpen) return;
-
-      // Polar Bear Snatch Event
-      if (this.bearEvent) {
-        const b = this.bearEvent;
-        b.timer++;
-        b.x += 0.028 * b.dir;
-        const v = pins.find(p => p.id === b.victimId);
-        if (v && !b.grabbed && Math.abs(b.x - v.x) < 0.35) {
-          b.grabbed = true;
-          v.snatched = true;
-          v.standing = false;
-          v.cleared = true;
-          spawnCallout('CHOMP!!', v.x, 1.0, v.z, '#f87171');
-          AudioSys.playPinHit(true);
-        }
-        if (b.x > 4.2) {
-          this.bearEvent = null;
-        }
-      }
-
-      // Sky / Ridge Background Spectacles (Steadier pacing)
-      if (this.skyEvent) {
-        const e = this.skyEvent;
-        e.t++;
-        if (e.type === 'rudolph') {
-          e.x += 0.0014;
-          if (e.x > 1.48) { this.skyEvent = null; this.skyCooldown = 440 + Math.floor(Math.random() * 240); }
-        } else if (e.type === 'sleigh') {
-          e.x -= 0.0015;
-          if (e.x < -0.52) { this.skyEvent = null; this.skyCooldown = 440 + Math.floor(Math.random() * 240); }
-        } else if (e.type === 'toboggan') {
-          if (!e.crashed) {
-            e.x += 0.0020;
-            if (e.x > 0.72) {
-              e.crashed = true;
-              e.crashT = 0;
-              AudioSys.playBonk();
-            }
-          } else {
-            e.crashT++;
-            if (e.crashT > 180) { this.skyEvent = null; this.skyCooldown = 440 + Math.floor(Math.random() * 240); }
-          }
-        } else if (e.type === 'yeti') {
-          if (e.t > 320) { this.skyEvent = null; this.skyCooldown = 440 + Math.floor(Math.random() * 240); }
-        }
-      } else if (!this.laneEvent && !this.bearEvent) {
-        if (this.skyCooldown > 0) this.skyCooldown--;
-        else {
-          const type = this.nextFromBag('skyBag', ['rudolph', 'sleigh', 'toboggan', 'yeti']);
-          if (type === 'rudolph') this.skyEvent = { type, x: -0.35, y: 0.14, t: 0, banner: this.getRudolphBanner() };
-          else if (type === 'sleigh') this.skyEvent = { type, x: 1.25, y: 0.21, t: 0 };
-          else if (type === 'toboggan') this.skyEvent = { type, x: -0.15, y: 0.23, t: 0, crashed: false, crashT: 0 };
-          else this.skyEvent = { type, x: 0.84, y: 0.22, t: 0 };
-        }
-      }
-
-      // 1999 Lane Distractions (Reindeer Knockout, White Rabbit, Santa-Hat Frog)
-      if (this.laneEvent) {
-        const d = this.laneEvent;
-        d.t++;
-        if (d.type === 'reindeer') {
-          if (d.knockedOut) {
-            d.koT++;
-            if (d.koT > 240) { this.laneEvent = null; this.laneCooldown = 680 + Math.floor(Math.random() * 340); }
-          } else {
-            if (d.t < 90) d.x += d.side * -0.015; // Strolls in from outer snowbank
-            else if (d.t === 150) d.pooped = true;
-            else if (d.t > 360) d.x += d.side * 0.018;
-            if (d.t > 460) { this.laneEvent = null; this.laneCooldown = 680 + Math.floor(Math.random() * 340); }
-          }
-        } else if (d.type === 'rabbit') {
-          d.x += d.dir * 0.016;
-          if (!d.pooped && Math.abs(d.x) < 0.25) d.pooped = true;
-          if (Math.abs(d.x) > 3.2) { this.laneEvent = null; this.laneCooldown = 620 + Math.floor(Math.random() * 320); }
-        } else if (d.type === 'frog') {
-          if (d.squished) {
-            d.squishT++;
-            if (d.squishT > 200) { this.laneEvent = null; this.laneCooldown = 620 + Math.floor(Math.random() * 320); }
-          } else {
-            d.x += d.dir * 0.012;
-            if (Math.abs(d.x) > 3.2) { this.laneEvent = null; this.laneCooldown = 620 + Math.floor(Math.random() * 320); }
-          }
-        }
-      } else if (!this.skyEvent && !this.bearEvent && gameState <= STATE.POWER) {
-        if (this.laneCooldown > 0) this.laneCooldown--;
-        else {
-          const type = this.nextFromBag('laneBag', ['reindeer', 'rabbit', 'frog']);
-          if (type === 'reindeer') {
-            const side = Math.random() < 0.5 ? -1 : 1;
-            this.laneEvent = { type, side, x: side * 3.4, z: 9.2, t: 0, pooped: false, knockedOut: false, koT: 0 };
-          } else if (type === 'rabbit') {
-            const dir = Math.random() < 0.5 ? 1 : -1;
-            this.laneEvent = { type, dir, x: -dir * 3.0, z: 7.4, t: 0, pooped: false };
-          } else {
-            const dir = Math.random() < 0.5 ? 1 : -1;
-            this.laneEvent = { type, dir, x: -dir * 3.0, z: 10.6, t: 0, squished: false, squishT: 0 };
-          }
-        }
-      }
-    }
-  };
-
-  // =========================================================================
-  // 8. PARTICLES, 3D CALLOUTS & SNOW
-  // =========================================================================
-  const particles = [];
-  const callouts = [];
-  const snowFlakes = Array.from({ length: 55 }, () => ({
-    x: Math.random(),
-    y: Math.random(),
-    r: 1.2 + Math.random() * 2.2,
-    vy: 0.0007 + Math.random() * 0.0014,
-    vx: (Math.random() - 0.5) * 0.0005
-  }));
-
-  function spawnParticles(x, y, z, color, count = 10, speed = 0.08) {
-    for (let i = 0; i < count; i++) {
-      particles.push({
-        x, y, z,
-        vx: (Math.random() - 0.5) * speed * 2,
-        vy: Math.random() * speed * 1.6,
-        vz: (Math.random() - 0.5) * speed * 2,
-        color,
-        life: 28 + Math.floor(Math.random() * 22),
-        size: 3 + Math.random() * 4
-      });
-    }
-  }
-
-  function spawnCallout(text, x, y, z, color = '#fde047') {
-    callouts.push({ text, x, y, z, color, life: 68, maxLife: 68 });
-  }
-
-  // =========================================================================
-  // 9. MECHANICAL PINSETTER & DECAPITATION (#1)
-  // =========================================================================
-  const pinsetter = {
-    active: false,
-    mode: 'partial', // 'partial' | 'full'
-    phase: 0,
-    clawDrop: 0,
-    liftY: 0,
-    sweepDrop: 0,
-    sweepZ: 14.4,
-    decapId: null,
-    decapPopped: false
-  };
-
-  function startPinsetter(mode) {
-    pinsetter.active = true;
-    pinsetter.mode = mode;
-    pinsetter.phase = 0;
-    pinsetter.clawDrop = 0;
-    pinsetter.liftY = 0;
-    pinsetter.sweepDrop = 0;
-    pinsetter.sweepZ = 14.4;
-    pinsetter.decapId = null;
-    pinsetter.decapPopped = false;
-
-    if (mode === 'partial' && gameSettings.gore !== 'off') {
-      const survivors = pins.filter(p => p.standing && !p.cleared && !p.decapitated);
-      const decapChance = gameSettings.gore === 'extra' ? 0.55 : 0.28;
-      if (survivors.length > 0 && Math.random() < decapChance) {
-        pinsetter.decapId = survivors[Math.floor(Math.random() * survivors.length)].id;
-      }
-    }
-    gameState = STATE.PINSETTER;
-    AudioSys.playClank();
-    updateControlsUI();
-  }
-
-  function updatePinsetter() {
-    const ps = pinsetter;
-    if (!ps.active) return;
-
-    if (ps.mode === 'partial') {
-      if (ps.phase === 0) {
-        ps.clawDrop = Math.min(1, ps.clawDrop + 0.035);
-        if (ps.clawDrop >= 1) {
-          AudioSys.playClank();
-          pins.forEach(p => { if (p.standing && !p.cleared) p.gag = 'grabbed'; });
-          ps.phase = 1;
-        }
-      } else if (ps.phase === 1) {
-        ps.liftY = Math.min(1.55, ps.liftY + 0.042);
-        ps.sweepDrop = Math.min(1, ps.sweepDrop + 0.055);
-        if (ps.liftY >= 1.55) ps.phase = 2;
-      } else if (ps.phase === 2) {
-        ps.sweepZ += 0.095;
-        for (const p of pins) {
-          if (!p.standing && !p.cleared && p.z < ps.sweepZ + 0.4) {
-            p.z = ps.sweepZ + 0.4;
-            if (p.z >= LANE.pitZ - 0.1) p.cleared = true;
-          }
-        }
-        if (ps.sweepZ >= LANE.pitZ + 0.2) {
-          pins.forEach(p => { if (!p.standing) p.cleared = true; });
-          ps.phase = 3;
-        }
-      } else if (ps.phase === 3) {
-        ps.sweepDrop = Math.max(0, ps.sweepDrop - 0.055);
-        ps.liftY = Math.max(0, ps.liftY - 0.042);
-        if (ps.liftY <= 0) {
-          ps.phase = 4;
-          AudioSys.playClank();
-        }
-      } else if (ps.phase === 4) {
-        ps.clawDrop = Math.max(0, ps.clawDrop - 0.032);
-        if (ps.decapId !== null) {
-          const victim = pins.find(p => p.id === ps.decapId);
-          if (victim && victim.standing) {
-            victim.headLiftY = (1 - ps.clawDrop) * 1.45;
-            if (!ps.decapPopped && ps.clawDrop < 0.62) {
-              ps.decapPopped = true;
-              victim.decapitated = true;
-              victim.gag = 'headless';
-              AudioSys.playPop();
-              spawnParticles(victim.x, 0.9, victim.z, '#ef4444', gameSettings.gore === 'extra' ? 18 : 10, 0.09);
-              spawnCallout('POP!!', victim.x, 1.35, victim.z, '#f87171');
-              triggerTaunt('HEY!! MY HEAD!!', victim.id, true);
-            }
-          }
-        }
-        if (ps.clawDrop <= 0) {
-          pins.forEach(p => { if (p.standing && p.gag === 'grabbed') p.gag = 'idle'; });
-          ps.active = false;
-          prepNextTurn();
-        }
-      }
-    } else {
-      // Full Rack Reset
-      if (ps.phase === 0) {
-        ps.sweepDrop = Math.min(1, ps.sweepDrop + 0.06);
-        if (ps.sweepDrop >= 1) ps.phase = 1;
-      } else if (ps.phase === 1) {
-        ps.sweepZ += 0.11;
-        for (const p of pins) {
-          if (!p.cleared && p.z < ps.sweepZ + 0.45) {
-            p.standing = false;
-            p.z = ps.sweepZ + 0.45;
-            if (p.z >= LANE.pitZ - 0.1) p.cleared = true;
-          }
-        }
-        if (ps.sweepZ >= LANE.pitZ + 0.25) {
-          createFreshPins();
-          ps.liftY = 1.65;
-          ps.clawDrop = 1;
-          ps.phase = 2;
-        }
-      } else if (ps.phase === 2) {
-        ps.sweepDrop = Math.max(0, ps.sweepDrop - 0.06);
-        ps.liftY = Math.max(0, ps.liftY - 0.055);
-        if (ps.liftY <= 0) {
-          AudioSys.playClank();
-          ps.phase = 3;
-        }
-      } else {
-        ps.clawDrop = Math.max(0, ps.clawDrop - 0.05);
-        if (ps.clawDrop <= 0) {
-          ps.active = false;
-          prepNextTurn();
-        }
-      }
-    }
-  }
-
-  // =========================================================================
-  // 10. TURN FLOW & CONTROLS UI
-  // =========================================================================
   function updateControlsUI() {
-    const act = document.getElementById('actionBtn');
+    const btn = document.getElementById('actionBtn');
+    const pill = document.getElementById('stepPill');
     const bL = document.getElementById('btnLeft');
     const bR = document.getElementById('btnRight');
-    const pill = document.getElementById('stepPill');
+    syncSandboxBar();
 
     if (gameState === STATE.POSITION) {
-      act.textContent = 'LOCK POSITION';
-      act.disabled = false;
+      btn.disabled = false;
+      btn.textContent = 'LOCK POSITION';
       bL.textContent = '←';
       bR.textContent = '→';
-      pill.textContent = '▶ 1. MOVE SANTA (←/→ or DRAG)  •  2. AIM & SPIN  •  3. POWER';
+      pill.textContent = `${gameMode === 'sandbox' ? '🎪 SANDBOX' : `FRAME ${frameIndex + 1}/10`} • 1. MOVE SANTA (←/→ or DRAG)`;
     } else if (gameState === STATE.AIM) {
-      act.textContent = 'LOCK AIM';
-      act.disabled = false;
+      btn.disabled = false;
+      btn.textContent = 'LOCK AIM';
       bL.textContent = '↶';
       bR.textContent = '↷';
-      const spinPct = Math.round(Math.abs(spinVal) * 100);
-      const spinTxt = spinPct < 8 ? 'STRAIGHT' : (spinVal < 0 ? `HOOK L ${spinPct}%` : `HOOK R ${spinPct}%`);
-      pill.textContent = `1. POS  •  ▶ 2. AIM & SPIN (${spinTxt})  •  3. POWER`;
+      const spinPct = Math.round(spinVal * 100);
+      pill.textContent = `2. AIM & SPIN (${spinPct === 0 ? 'STRAIGHT' : (spinPct > 0 ? `RIGHT ${spinPct}%` : `LEFT ${-spinPct}%`)})`;
     } else if (gameState === STATE.POWER) {
-      act.textContent = 'BOWL!!';
-      act.disabled = false;
+      btn.disabled = false;
+      btn.textContent = 'BOWL!!';
       bL.textContent = '↶';
       bR.textContent = '↷';
-      const spinPct = Math.round(Math.abs(spinVal) * 100);
-      const spinTxt = spinPct < 8 ? 'STRAIGHT' : (spinVal < 0 ? `L ${spinPct}%` : `R ${spinPct}%`);
-      pill.textContent = `1. POS  •  2. AIM  •  ▶ 3. POWER (SPIN: ${spinTxt})`;
+      pill.textContent = '3. TAP BOWL AT SWEET SPOT!';
     } else if (gameState === STATE.GAMEOVER) {
-      act.textContent = 'PLAY AGAIN';
-      act.disabled = false;
-      bL.textContent = '←';
-      bR.textContent = '→';
-      pill.textContent = `MATCH OVER • FINAL SCORE: ${getTotalScore()}`;
+      btn.disabled = false;
+      btn.textContent = 'PLAY AGAIN';
+      pill.textContent = `MATCH COMPLETE! FINAL SCORE: ${getTotalScore()}`;
     } else {
-      act.textContent = gameState === STATE.PINSETTER ? 'RESETTING...' : 'ROLLING...';
-      act.disabled = true;
-      pill.textContent = 'WATCH THE ELVES!';
+      btn.disabled = true;
+      btn.textContent = gameState === STATE.PINSETTER ? 'PINSETTER...' : 'ROLLING...';
+      pill.textContent = 'WATCH THE ELVES FLY!';
     }
   }
 
@@ -1715,168 +1943,33 @@
     AudioSys.stopRollSound();
     ball.active = false;
     ball.trail = [];
-    spinVal = 0;
-    aimVal = 0;
-    powerVal = 0.55;
-    throwAnim = 0;
     gameState = STATE.POSITION;
+    aimVal = 0;
+    spinVal = 0;
+    powerVal = 0.2;
+    powerDir = 1;
+    pinsBeforeRoll = pins.filter(p => p.standing && !p.cleared && !p.snatched).length;
     updateControlsUI();
-  }
-
-  function launchBall() {
-    ball.active = true;
-    ball.x = santaX;
-    ball.y = 0.24;
-    ball.z = 0.35;
-    const speed = 0.26 + powerVal * 0.24;
-    ball.vz = speed;
-    ball.vx = aimVal * 0.088;
-    ball.spin = spinVal;
-    ball.rot = 0;
-    ball.inGutter = false;
-    ball.gutterSide = 0;
-    ball.trail = [];
-    gameState = STATE.ROLLING;
-
-    // Elves facing Santa panic and scream!
-    pins.forEach(p => {
-      p.knockedThisThrow = false;
-      if (p.standing && !p.cleared && p.facingSanta) {
-        p.gag = 'scream';
-        p.gagTimer = 95;
-      }
-    });
-
-    AudioSys.playThrow();
-    AudioSys.startRollSound();
-    haptic(24);
-    updateControlsUI();
-  }
-
-  function evaluateThrowResult() {
-    const knocked = pins.filter(p => p.knockedThisThrow).length;
-    const survivors = pins.filter(p => p.standing && !p.cleared && !p.snatched);
-    const isGutter = ball.inGutter && knocked === 0;
-
-    rolls.push(knocked);
-    roundCounter++;
-
-    if (isGutter) gutterStreak++;
-    else gutterStreak = 0;
-
-    const isStrike = (ballInFrame === 0 && knocked === 10) ||
-                     (frameIndex === 9 && survivors.length === 0 && knocked === 10);
-    const isSpare = !isStrike && survivors.length === 0;
-
-    if (isStrike) {
-      strikeStreak++;
-      AudioSys.playStrike();
-      spawnCallout(strikeStreak >= 3 ? 'TURKEY!!' : 'STRIKE!!', 0, 1.3, 15.8, '#fde047');
-      ComedyDirector.nudgeOnDrama();
-    } else if (isSpare) {
-      strikeStreak = 0;
-      AudioSys.playCrowdCheer(false);
-      spawnCallout('SPARE!!', 0, 1.3, 15.8, '#4ade80');
-    } else {
-      strikeStreak = 0;
-      const crude = gameSettings.crudeness;
-      if (isGutter) {
-        AudioSys.playGutter();
-        if (crude !== 'tame' && (gutterStreak >= 2 || (crude === 'uncensored' && Math.random() < 0.5)) && survivors.length) {
-          survivors.forEach(p => { p.gag = 'moon'; p.gagTimer = 260; p.facingSanta = false; });
-          AudioSys.playMoon();
-          triggerTaunt("Hey, Santa... Who's your daddy?", survivors[0].id, true);
-        } else {
-          const gLine = crude === 'tame' ? 'GUTTER BAAAAAALL!!' : TAUNTS_GUTTER[Math.floor(Math.random() * TAUNTS_GUTTER.length)];
-          triggerTaunt(gLine, null, true);
-        }
-      } else if (survivors.length === 1) {
-        if (crude === 'tame') {
-          survivors[0].gag = 'dance';
-          survivors[0].gagTimer = 240;
-          triggerTaunt('Missed me, Santa!', survivors[0].id, true);
-        } else {
-          survivors[0].gag = 'bird';
-          survivors[0].gagTimer = 240;
-          triggerTaunt(TAUNTS_BIRD[Math.floor(Math.random() * TAUNTS_BIRD.length)], survivors[0].id, true);
-        }
-      } else if (survivors.length === 3 && crude !== 'tame') {
-        survivors[0].gag = 'fart';
-        survivors[0].gagTimer = 240;
-        survivors[1].gag = 'barf';
-        survivors[1].gagTimer = 240;
-        survivors[2].gag = 'barf';
-        survivors[2].gagTimer = 240;
-        AudioSys.playFart();
-        triggerTaunt('Hey, Elliott farted!!', survivors[1].id, true);
-      } else if (ballInFrame === 0 && knocked < 6 && survivors.length) {
-        triggerTaunt(crude === 'tame' ? 'Nice try, Kris Kringle!' : 'Is that all the balls you got, Santa?', survivors[0].id, false);
-      }
-    }
-
-    // Polar Bear Snatch trigger on strike streaks or every few rounds
-    if ((strikeStreak >= 2 || (roundCounter % 4 === 0 && Math.random() < 0.45)) && survivors.length > 0) {
-      ComedyDirector.triggerBearSnatch();
-    }
-
-    // Advance 10-Frame USBC State Machine
-    if (frameIndex < 9) {
-      if (ballInFrame === 0 && survivors.length > 0) {
-        ballInFrame = 1;
-        startPinsetter('partial');
-      } else {
-        frameIndex++;
-        ballInFrame = 0;
-        startPinsetter('full');
-      }
-    } else {
-      // 10th Frame rules
-      const f10Start = rolls.length - (ballInFrame + 1);
-      const r1 = rolls[f10Start];
-      const r2 = rolls[f10Start + 1];
-      if (ballInFrame === 0) {
-        ballInFrame = 1;
-        startPinsetter(survivors.length === 0 ? 'full' : 'partial');
-      } else if (ballInFrame === 1) {
-        const earnedThird = (r1 === 10) || (r1 + r2 === 10);
-        if (earnedThird) {
-          ballInFrame = 2;
-          startPinsetter(survivors.length === 0 ? 'full' : 'partial');
-        } else {
-          finishMatch();
-        }
-      } else {
-        finishMatch();
-      }
-    }
-  }
-
-  function finishMatch() {
-    gameState = STATE.GAMEOVER;
-    AudioSys.stopRollSound();
-    updateControlsUI();
-    pendingScoreSave = getTotalScore();
-    setTimeout(() => {
-      renderLeaderboard(pendingScoreSave);
-      document.getElementById('lbModal').classList.add('open');
-    }, 850);
   }
 
   function resetMatch() {
     AudioSys.stopRollSound();
-    frameIndex = 0;
-    ballInFrame = 0;
     rolls = [];
+    frameIndex = 0;
+    rollInFrame = 0;
     strikeStreak = 0;
     gutterStreak = 0;
-    roundCounter = 0;
-    santaX = 0;
+    framesSinceBear = 0;
+    pendingScoreSave = null;
     activeTaunt = null;
-    tauntCooldown = 90;
+    particles = [];
+    callouts = [];
     pinsetter.active = false;
     ComedyDirector.skyEvent = null;
     ComedyDirector.laneEvent = null;
     ComedyDirector.bearEvent = null;
+    ComedyDirector.cooldown = 180;
+    resetMatchStats();
     createFreshPins();
     prepNextTurn();
   }
@@ -1886,179 +1979,339 @@
     AudioSys.init();
     if (gameState === STATE.POSITION) {
       gameState = STATE.AIM;
-      haptic(12);
+      haptic(15);
       updateControlsUI();
     } else if (gameState === STATE.AIM) {
       gameState = STATE.POWER;
-      haptic(12);
+      haptic(15);
       updateControlsUI();
     } else if (gameState === STATE.POWER) {
       gameState = STATE.THROWING;
       throwAnim = 0;
-      haptic(18);
+      haptic(22);
       updateControlsUI();
     } else if (gameState === STATE.GAMEOVER) {
       resetMatch();
     }
   }
 
+  function launchBall() {
+    ball.active = true;
+    ball.x = santaX;
+    ball.y = 0.28;
+    ball.z = 0.5;
+    const speed = 0.26 + powerVal * 0.22;
+    ball.vz = speed;
+    ball.vx = aimVal * 0.088;
+    ball.rot = 0;
+    ball.inGutter = false;
+    ball.hitAnyPin = false;
+    ball.trail = [];
+    gameState = STATE.ROLLING;
+    AudioSys.playThrow();
+    AudioSys.startRollSound();
+    haptic(24);
+    updateControlsUI();
+  }
+
   // =========================================================================
-  // 11. FIXED-60HZ UPDATE LOOP
+  // 10. ROLL EVALUATION, SPECIAL 1999 GAGS & MATCH COMPLETION
+  // =========================================================================
+  function evaluateRoll() {
+    const standingNow = pins.filter(p => p.standing && !p.cleared && !p.snatched);
+    const knocked = Math.max(0, pinsBeforeRoll - standingNow.length);
+
+    if (knocked === 0) {
+      matchStats.gutters++;
+      gutterStreak++;
+      strikeStreak = 0;
+      AudioSys.playGutter();
+      addCallout(0, 1.4, 14.5, 'GUTTERBALL!!', '#f87171');
+      if (gutterStreak >= 2 && standingNow.length > 0) {
+        standingNow.forEach(p => { p.gag = 'moon'; p.gagTimer = 240; p.facingSanta = false; });
+        AudioSys.playMoon();
+        triggerTaunt("Hey, Santa... Who's your daddy?", standingNow[0].id, true);
+      } else {
+        triggerTaunt('GUTTERBALL!! HAHAHA!', null, true);
+      }
+    } else {
+      gutterStreak = 0;
+    }
+
+    // 3-Elf Fart & Barf Chain Reaction
+    if (standingNow.length === 3 && knocked > 0 && gameSettings.crudeness !== 'tame') {
+      standingNow[0].gag = 'fart'; standingNow[0].gagTimer = 220;
+      standingNow[1].gag = 'barf'; standingNow[1].gagTimer = 220;
+      standingNow[2].gag = 'barf'; standingNow[2].gagTimer = 220;
+      AudioSys.playFart();
+      triggerTaunt('Hey, Elliott farted!!', standingNow[0].id, true);
+    }
+
+    // Sandbox Mode: Infinite frames, no game over
+    if (gameMode === 'sandbox') {
+      if (standingNow.length === 0) {
+        AudioSys.playStrike();
+        strikeStreak++;
+        addCallout(0, 1.6, 17.0, 'STRIKE!!', '#fde047');
+        startPinsetter(true);
+      } else if (rollInFrame === 0) {
+        rollInFrame = 1;
+        startPinsetter(false);
+      } else {
+        rollInFrame = 0;
+        startPinsetter(true);
+      }
+      return;
+    }
+
+    // Classic 10-Frame USBC Flow
+    rolls.push(knocked);
+    let freshRack = false;
+    let gameOver = false;
+
+    if (frameIndex < 9) {
+      if (rollInFrame === 0) {
+        if (knocked === 10) {
+          matchStats.strikes++;
+          strikeStreak++;
+          AudioSys.playStrike();
+          addCallout(0, 1.6, 17.0, strikeStreak >= 3 ? 'TURKEY!!' : 'STRIKE!!', '#fde047');
+          frameIndex++;
+          rollInFrame = 0;
+          freshRack = true;
+          framesSinceBear++;
+        } else {
+          rollInFrame = 1;
+          freshRack = false;
+        }
+      } else {
+        if (standingNow.length === 0) {
+          matchStats.spares++;
+          AudioSys.playCrowdCheer(false);
+          addCallout(0, 1.6, 17.0, 'SPARE!!', '#86efac');
+        }
+        frameIndex++;
+        rollInFrame = 0;
+        freshRack = true;
+        framesSinceBear++;
+      }
+    } else {
+      // 10th Frame Rules
+      const f10Start = rolls.length - rollInFrame - 1;
+      const r1 = rolls[f10Start];
+      const r2 = rolls[f10Start + 1];
+      if (rollInFrame === 0) {
+        if (knocked === 10) {
+          matchStats.strikes++;
+          strikeStreak++;
+          AudioSys.playStrike();
+          addCallout(0, 1.6, 17.0, 'STRIKE!!', '#fde047');
+          freshRack = true;
+        }
+        rollInFrame = 1;
+      } else if (rollInFrame === 1) {
+        if (standingNow.length === 0) {
+          if (r1 === 10) { matchStats.strikes++; strikeStreak++; AudioSys.playStrike(); }
+          else { matchStats.spares++; AudioSys.playCrowdCheer(false); }
+          freshRack = true;
+        }
+        if (r1 === 10 || (r1 + r2 === 10)) {
+          rollInFrame = 2;
+        } else {
+          gameOver = true;
+        }
+      } else {
+        if (knocked === 10) { matchStats.strikes++; AudioSys.playStrike(); }
+        gameOver = true;
+      }
+    }
+
+    if (gameOver) {
+      gameState = STATE.GAMEOVER;
+      AudioSys.stopRollSound();
+      AudioSys.playCrowdCheer(true);
+      pendingScoreSave = getTotalScore();
+      updateControlsUI();
+      renderLeaderboard(pendingScoreSave);
+      document.getElementById('lbModal').classList.add('open');
+      return;
+    }
+
+    // Occasional Polar Bear Snatch on Strike Streak or every few frames
+    if (freshRack && (strikeStreak >= 2 || framesSinceBear >= 3) && gameSettings.gore !== 'off') {
+      framesSinceBear = 0;
+      setTimeout(() => {
+        if (!gameSettings.splashOpen && gameState <= STATE.AIM) ComedyDirector.triggerBearSnatch();
+      }, 1500);
+    }
+
+    startPinsetter(freshRack);
+  }
+
+  // =========================================================================
+  // 11. MAIN 60HZ PHYSICS & ANIMATION UPDATE
   // =========================================================================
   function update() {
     tick++;
-    if (hitStopTimer > 0) { hitStopTimer--; return; }
-    if (shakeTimer > 0) shakeTimer--;
 
     // Snowfall
     for (const s of snowFlakes) {
-      s.y += s.vy;
       s.x += s.vx;
+      s.y += s.vy;
       if (s.y > 1) { s.y = -0.02; s.x = Math.random(); }
       if (s.x < 0) s.x = 1;
       if (s.x > 1) s.x = 0;
     }
 
-    // Speech Bubble Timer (5s visible + 1s fade, 5s cooldown)
+    // Screen shake & hit-stop
+    if (shakeTimer > 0) shakeTimer--;
+    if (hitStopTimer > 0) { hitStopTimer--; return; }
+
+    // Particles & callouts
+    for (let i = particles.length - 1; i >= 0; i--) {
+      const pt = particles[i];
+      pt.x += pt.vx; pt.y += pt.vy; pt.z += pt.vz;
+      pt.vy -= 0.008;
+      pt.life--;
+      if (pt.life <= 0) particles.splice(i, 1);
+    }
+    for (let i = callouts.length - 1; i >= 0; i--) {
+      const c = callouts[i];
+      c.y += 0.015;
+      c.life--;
+      if (c.life <= 0) callouts.splice(i, 1);
+    }
+
+    // Taunt bubble countdown
     if (activeTaunt) {
       if (activeTaunt.timer > 0) activeTaunt.timer--;
       else if (activeTaunt.fade > 0) activeTaunt.fade--;
       else activeTaunt = null;
     } else if (tauntCooldown > 0) {
       tauntCooldown--;
-    } else if (!gameSettings.splashOpen && gameState <= STATE.POWER && Math.random() < 0.008) {
-      const pool = gameSettings.crudeness === 'tame' ? TAUNTS_TAME : TAUNTS_IDLE;
-      triggerTaunt(pool[Math.floor(Math.random() * pool.length)], null, false);
     }
 
-    // Hold-to-slide mobile & keyboard nudging
-    if (!gameSettings.splashOpen && holdDir !== 0) {
+    // Pause gameplay meters while Splash Screen is open
+    if (gameSettings.splashOpen) return;
+
+    ComedyDirector.update();
+
+    // Random idle elf gags & taunts
+    if (gameState <= STATE.POWER && tick % 190 === 0) {
+      const standing = pins.filter(p => p.standing && !p.cleared && !p.snatched && !p.gag);
+      if (standing.length) {
+        const elf = standing[Math.floor(Math.random() * standing.length)];
+        const r = Math.random();
+        if (r < 0.22) { elf.gag = 'sign'; elf.gagTimer = 240; }
+        else if (r < 0.42) { elf.gag = 'dance'; elf.gagTimer = 180; }
+        else if (r < 0.56 && gameSettings.crudeness !== 'tame') { elf.gag = 'bird'; elf.gagTimer = 140; }
+        if (Math.random() < 0.45) triggerTaunt(null, elf.id, false);
+      }
+    }
+
+    // Tick down elf gag timers
+    for (const p of pins) {
+      if (p.gagTimer > 0) {
+        p.gagTimer--;
+        if (p.gagTimer === 0 && p.gag !== 'headless') p.gag = null;
+      }
+    }
+
+    // Player Hold Controls (Steadier gliding & spin tuning)
+    if (holdDir !== 0) {
       if (gameState === STATE.POSITION) {
         santaX = Math.max(-LANE.halfW + 0.18, Math.min(LANE.halfW - 0.18, santaX + holdDir * 0.032));
       } else if (gameState === STATE.AIM || gameState === STATE.POWER) {
-        spinVal = Math.max(-1, Math.min(1, spinVal + holdDir * 0.028));
+        spinVal = Math.max(-1, Math.min(1, spinVal + holdDir * 0.026));
         updateControlsUI();
       }
     }
 
-    // Meters (Steadier, readable speeds)
-    if (!gameSettings.splashOpen) {
-      if (gameState === STATE.AIM) {
-        aimVal += 0.015 * aimDir;
-        if (aimVal > 1) { aimVal = 1; aimDir = -1; }
-        if (aimVal < -1) { aimVal = -1; aimDir = 1; }
-      } else if (gameState === STATE.POWER) {
-        powerVal += 0.014 * powerDir;
-        if (powerVal > 1) { powerVal = 1; powerDir = -1; }
-        if (powerVal < 0.08) { powerVal = 0.08; powerDir = 1; }
-      } else if (gameState === STATE.THROWING) {
-        throwAnim++;
-        if (throwAnim >= 24) launchBall();
-      }
+    // Steadier Aim & Power Oscillators
+    if (gameState === STATE.AIM) {
+      aimVal += aimDir * 0.017;
+      if (aimVal >= 1) { aimVal = 1; aimDir = -1; }
+      else if (aimVal <= -1) { aimVal = -1; aimDir = 1; }
+    } else if (gameState === STATE.POWER) {
+      powerVal += powerDir * 0.018;
+      if (powerVal >= 1) { powerVal = 1; powerDir = -1; }
+      else if (powerVal <= 0.08) { powerVal = 0.08; powerDir = 1; }
+    } else if (gameState === STATE.THROWING) {
+      throwAnim++;
+      if (throwAnim >= 20) launchBall();
     }
 
-    // Comedy Director
-    ComedyDirector.update();
-
-    // Ball Rolling + 2-Stage Late-Break Hook Physics
+    // Ball Rolling Physics & Lane Distraction Collisions
     if (ball.active) {
-      // Front oil skid -> late dry-ice break after z > 6.5
       if (!ball.inGutter && ball.z > 6.5) {
-        const breakForce = ((ball.z - 6.5) / 10) * ball.spin * 0.0046;
-        ball.vx += breakForce;
+        ball.vx += ((ball.z - 6.5) / 10) * spinVal * 0.0046;
       }
       ball.x += ball.vx;
       ball.z += ball.vz;
-      ball.rot += ball.vz * 1.4;
-
-      // Trail
+      ball.rot += ball.vz * 0.65;
       ball.trail.push({ x: ball.x, z: ball.z });
-      if (ball.trail.length > 16) ball.trail.shift();
+      if (ball.trail.length > 14) ball.trail.shift();
 
-      // Gutter check
+      // Gutter entry check
       if (!ball.inGutter && Math.abs(ball.x) > LANE.halfW) {
         ball.inGutter = true;
-        ball.gutterSide = Math.sign(ball.x);
         ball.vx = 0;
-        ball.x = ball.gutterSide * (LANE.halfW + LANE.gutterW * 0.55);
+        ball.x = Math.sign(ball.x) * (LANE.halfW + LANE.gutterW * 0.5);
+        AudioSys.playBonk();
       }
 
-      // Lane Distraction Collisions
+      // Lane Distraction Collisions (Reindeer knockout / Frog squish)
       const d = ComedyDirector.laneEvent;
       if (d) {
-        // Reindeer Gutterball Knockout!
-        if (d.type === 'reindeer' && !d.knockedOut && ball.inGutter && ball.gutterSide === d.side && Math.abs(ball.z - d.z) < 0.8) {
+        const dist = Math.hypot(ball.x - d.x, ball.z - d.z);
+        if (d.type === 'reindeer' && !d.knockedOut && ball.inGutter && dist < 0.95) {
           d.knockedOut = true;
-          d.koT = 0;
+          d.t = 0;
+          matchStats.reindeerBonks++;
           AudioSys.playBonk();
-          haptic(35);
-          shakeTimer = 10; shakeAmp = 6;
-          spawnParticles(d.x, 0.9, d.z, '#fde047', 16, 0.11);
-          spawnCallout('BONK!!', d.x, 1.4, d.z, '#fde047');
-        }
-        // Santa-Hat Frog Squish!
-        if (d.type === 'frog' && !d.squished && Math.hypot(ball.x - d.x, ball.z - d.z) < 0.48) {
-          if (gameSettings.gore === 'off') {
-            d.x += d.dir * 2.5;
-            spawnCallout('HOP!!', d.x, 0.8, d.z, '#4ade80');
-          } else {
-            d.squished = true;
-            d.squishT = 0;
-            AudioSys.playSquish();
-            haptic(20);
-            spawnParticles(d.x, 0.2, d.z, '#4ade80', 12, 0.09);
-            spawnCallout('SQUISH!!', d.x, 0.8, d.z, '#4ade80');
-          }
+          triggerShake(6, 12);
+          addCallout(d.x, 1.2, d.z, 'BONK!!', '#fde047');
+        } else if (d.type === 'frog' && !d.squished && dist < 0.68) {
+          d.squished = true;
+          d.t = 0;
+          matchStats.frogsSquished++;
+          AudioSys.playSquish();
+          spawnParticles(d.x, 0.2, d.z, '#22c55e', 10);
+          addCallout(d.x, 0.8, d.z, 'SQUISH!!', '#86efac');
         }
       }
 
-      // Pin Collisions & Late-Frame Last-Second Dodge
-      if (!ball.inGutter && ball.z > LANE.headPinZ - 1.2) {
-        let hitCountThisTick = 0;
+      // Ball -> Elf Pin Collisions
+      if (!ball.inGutter && ball.z > LANE.headPinZ - 0.8) {
         for (const p of pins) {
           if (!p.standing || p.cleared || p.snatched) continue;
           const dx = p.x - ball.x;
           const dz = p.z - ball.z;
           const dist = Math.hypot(dx, dz);
-
-          // Frustrating 1999 Last-Second Dodge in frames 8-10
-          if (frameIndex >= 7 && dist < 1.1 && dist > 0.65 && Math.random() < 0.008) {
-            p.x += (dx >= 0 ? 0.55 : -0.55);
-            spawnCallout('DODGE!', p.x, 1.1, p.z, '#38bdf8');
-          }
-
-          // Near-miss bird flip
-          if (dist >= 0.42 && dist < 0.62 && ball.z > p.z && p.gag === 'scream') {
-            p.gag = gameSettings.crudeness === 'tame' ? 'dance' : 'bird';
-            p.gagTimer = 160;
-            spawnCallout('CLOSE!', p.x, 1.0, p.z, '#fb923c');
-          }
-
-          if (dist < 0.42) {
+          if (dist < 0.56) {
             p.standing = false;
-            p.knockedThisThrow = true;
-            p.bruised = gameSettings.gore !== 'off';
-            p.pantsDown = gameSettings.crudeness !== 'tame' && Math.random() < (gameSettings.crudeness === 'uncensored' ? 0.58 : 0.38);
-            const nx = dx / (dist || 1);
-            const nz = dz / (dist || 1);
-            p.vx = nx * 0.16 + ball.vx * 0.5 + (Math.random() - 0.5) * 0.06;
-            p.vz = Math.max(0.12, nz * 0.16 + ball.vz * 0.48);
-            p.vy = 0.09 + Math.random() * 0.06;
+            p.bruised = true;
+            p.pantsDown = Math.random() < 0.38;
+            const nx = dx / (dist || 0.01);
+            const nz = dz / (dist || 0.01);
+            p.vx = nx * 0.16 + ball.vx * 0.6 + (Math.random() - 0.5) * 0.05;
+            p.vz = nz * 0.18 + ball.vz * 0.55;
+            p.vy = 0.06 + Math.random() * 0.06;
             p.vtilt = (Math.random() < 0.5 ? -1 : 1) * (0.14 + Math.random() * 0.14);
-            ball.vx -= nx * 0.015;
-            ball.vz *= 0.94;
-            hitCountThisTick++;
-            spawnParticles(p.x, 0.5, p.z, '#fef08a', 7, 0.08);
-          }
-        }
-        if (hitCountThisTick > 0) {
-          AudioSys.playPinHit(hitCountThisTick >= 2);
-          haptic(hitCountThisTick >= 2 ? 28 : 14);
-          shakeTimer = hitCountThisTick >= 2 ? 9 : 5;
-          shakeAmp = hitCountThisTick >= 2 ? 5.5 : 3;
-          if (hitCountThisTick >= 3) {
-            hitStopTimer = 3;
-            spawnCallout('POCKET!!', ball.x, 1.1, ball.z, '#fde047');
+
+            if (!ball.hitAnyPin) {
+              ball.hitAnyPin = true;
+              hitStopTimer = 3;
+              triggerShake(7, 14);
+              haptic(30);
+              addCallout(p.x, 1.3, p.z, Math.abs(ball.x) < 0.32 ? 'POCKET!' : 'SMACK!', '#fde047');
+            }
+            AudioSys.playPinHit(true);
+            spawnParticles(p.x, 0.7, p.z, '#fef08a', 6);
+            ball.vx += -nx * 0.014;
+          } else if (dist < 0.95 && !p.gag) {
+            p.gag = 'scream';
+            p.gagTimer = 55;
           }
         }
       }
@@ -2069,139 +2322,197 @@
       }
     }
 
+    // Knocked-Down Elf Physics & Pin-to-Pin Domino Scatter
+    for (let i = 0; i < pins.length; i++) {
+      const p = pins[i];
+      if (!p.standing && !p.cleared && !p.snatched) {
+        p.x += p.vx;
+        p.z += p.vz;
+        p.y = Math.max(0, p.y + p.vy);
+        if (p.y > 0) p.vy -= 0.012; else p.vy = 0;
+        p.vx *= 0.92;
+        p.vz *= 0.92;
+        p.tilt += p.vtilt;
+        p.vtilt *= 0.9;
+
+        // Domino knock into standing elves
+        if (Math.hypot(p.vx, p.vz) > 0.045) {
+          for (let j = 0; j < pins.length; j++) {
+            if (i === j) continue;
+            const o = pins[j];
+            if (!o.standing || o.cleared || o.snatched) continue;
+            const dx = o.x - p.x;
+            const dz = o.z - p.z;
+            const d = Math.hypot(dx, dz);
+            if (d < 0.58) {
+              o.standing = false;
+              o.bruised = true;
+              o.pantsDown = Math.random() < 0.38;
+              o.vx = (dx / (d || 0.01)) * 0.12 + p.vx * 0.5;
+              o.vz = (dz / (d || 0.01)) * 0.14 + p.vz * 0.5;
+              o.vy = 0.04;
+              o.vtilt = (Math.random() < 0.5 ? -1 : 1) * 0.16;
+              AudioSys.playPinHit(false);
+            }
+          }
+        }
+
+        // Clamp pile-up inside pit walls
+        p.x = Math.max(-LANE.halfW - 0.3, Math.min(LANE.halfW + 0.3, p.x));
+        if (p.z > LANE.pitZ + 0.1) p.z = LANE.pitZ + 0.1;
+      }
+    }
+
     if (ball.active) {
       AudioSys.updateRollSound(Math.hypot(ball.vx, ball.vz), ball.inGutter);
     } else {
       AudioSys.stopRollSound();
     }
 
-    // Knocked-Down Pin Physics + Chain Reaction + Pile-Up
-    for (const p of pins) {
-      if (p.cleared || p.snatched) continue;
-      if (p.gagTimer > 0 && p.gag !== 'sign' && p.gag !== 'headless') {
-        p.gagTimer--;
-        if (p.gagTimer <= 0) { p.gag = 'idle'; p.facingSanta = true; }
-      }
-      if (!p.standing) {
-        p.x += p.vx;
-        p.z += p.vz;
-        p.y += p.vy;
-        p.vy -= 0.012;
-        if (p.y < 0) { p.y = 0; p.vy = -p.vy * 0.28; }
-        p.vx *= 0.92;
-        p.vz *= 0.92;
-        p.tilt += p.vtilt;
-        p.vtilt *= 0.92;
-        if (p.z > LANE.pitZ - 0.25) { p.z = LANE.pitZ - 0.25; p.vz *= -0.2; }
-
-        // Chain reaction into standing elves
-        if (Math.hypot(p.vx, p.vz) > 0.045) {
-          for (const o of pins) {
-            if (o.id === p.id || !o.standing || o.cleared || o.snatched) continue;
-            const d = Math.hypot(o.x - p.x, o.z - p.z);
-            if (d < 0.44) {
-              o.standing = false;
-              o.knockedThisThrow = true;
-              o.bruised = gameSettings.gore !== 'off';
-              o.pantsDown = gameSettings.crudeness !== 'tame' && Math.random() < 0.35;
-              o.vx = (o.x - p.x) * 0.28 + p.vx * 0.6;
-              o.vz = Math.max(0.08, (o.z - p.z) * 0.28 + p.vz * 0.6);
-              o.vy = 0.07;
-              o.vtilt = (Math.random() < 0.5 ? -1 : 1) * 0.16;
-              AudioSys.playPinHit(false);
-            }
-          }
-        }
-      }
-    }
-
-    // State Transitions after Roll
     if (gameState === STATE.ROLLING && !ball.active) {
       gameState = STATE.SETTLING;
       settleTimer = 64;
     } else if (gameState === STATE.SETTLING) {
       settleTimer--;
-      if (settleTimer <= 0) evaluateThrowResult();
+      if (settleTimer <= 0) evaluateRoll();
     } else if (gameState === STATE.PINSETTER) {
       updatePinsetter();
-    }
-
-    // Particles & Callouts
-    for (let i = particles.length - 1; i >= 0; i--) {
-      const pt = particles[i];
-      pt.x += pt.vx; pt.y += pt.vy; pt.z += pt.vz;
-      pt.vy -= 0.008;
-      pt.life--;
-      if (pt.life <= 0) particles.splice(i, 1);
-    }
-    for (let i = callouts.length - 1; i >= 0; i--) {
-      const c = callouts[i];
-      c.y += 0.012;
-      c.life--;
-      if (c.life <= 0) callouts.splice(i, 1);
     }
   }
 
   // =========================================================================
-  // 12. RENDERING: NORTH POLE SCENE, ELVES, SANTA, PINSETTER & HUD
+  // 12. RENDERING: NORTH POLE SCENE, ELVES, SANTA, PINSETTER & HUD (#7 DX)
   // =========================================================================
+  function drawPineTree(tx, ty, h) {
+    ctx.fillStyle = '#0f3d2e';
+    ctx.beginPath();
+    ctx.moveTo(tx, ty - h);
+    ctx.lineTo(tx - h * 0.36, ty);
+    ctx.lineTo(tx + h * 0.36, ty);
+    ctx.closePath();
+    ctx.fill();
+    ctx.fillStyle = '#14532d';
+    ctx.beginPath();
+    ctx.moveTo(tx, ty - h * 0.72);
+    ctx.lineTo(tx - h * 0.42, ty);
+    ctx.lineTo(tx + h * 0.42, ty);
+    ctx.closePath();
+    ctx.fill();
+    // Snow cap on tree tip
+    ctx.fillStyle = '#f8fafc';
+    ctx.beginPath();
+    ctx.moveTo(tx, ty - h);
+    ctx.lineTo(tx - h * 0.14, ty - h * 0.64);
+    ctx.lineTo(tx + h * 0.14, ty - h * 0.64);
+    ctx.closePath();
+    ctx.fill();
+  }
+
   function drawSkyAndMountains(vp, isPinCam) {
     const horizonY = vp.y + vp.h * (isPinCam ? 0.36 : 0.26);
 
-    // Twilight North Pole Sky
+    // Rich North Pole twilight gradient
     const skyG = ctx.createLinearGradient(vp.x, vp.y, vp.x, horizonY);
-    skyG.addColorStop(0, '#091a38');
-    skyG.addColorStop(0.55, '#193b6b');
-    skyG.addColorStop(1, '#6ba4d9');
+    skyG.addColorStop(0, '#051026');
+    skyG.addColorStop(0.5, '#13315c');
+    skyG.addColorStop(1, '#5fa3db');
     ctx.fillStyle = skyG;
     ctx.fillRect(vp.x, vp.y, vp.w, horizonY - vp.y + 4);
 
-    // Aurora Borealis Ribbons
+    // Dual-layer Aurora Borealis ribbons
     ctx.save();
-    ctx.globalAlpha = 0.22;
-    ctx.strokeStyle = '#34d399';
-    ctx.lineWidth = 14;
-    ctx.beginPath();
-    for (let i = 0; i <= 10; i++) {
-      const ax = vp.x + (vp.w * i) / 10;
-      const ay = vp.y + vp.h * 0.1 + Math.sin(tick * 0.015 + i * 0.8) * 12;
-      if (i === 0) ctx.moveTo(ax, ay); else ctx.lineTo(ax, ay);
-    }
-    ctx.stroke();
+    ['rgba(52, 211, 153, 0.22)', 'rgba(167, 139, 250, 0.16)'].forEach((col, layer) => {
+      ctx.strokeStyle = col;
+      ctx.lineWidth = layer === 0 ? 16 : 10;
+      ctx.lineCap = 'round';
+      ctx.beginPath();
+      for (let i = 0; i <= 12; i++) {
+        const ax = vp.x + (vp.w * i) / 12;
+        const ay = vp.y + vp.h * (0.08 + layer * 0.04) + Math.sin(tick * 0.014 + i * 0.7 + layer * 2) * 11;
+        if (i === 0) ctx.moveTo(ax, ay); else ctx.lineTo(ax, ay);
+      }
+      ctx.stroke();
+    });
     ctx.restore();
 
-    // Twinkling Stars
+    // Crescent Moon (Alley sky)
+    if (!isPinCam) {
+      const mx = vp.x + vp.w * 0.84;
+      const my = vp.y + vp.h * 0.085;
+      ctx.save();
+      ctx.fillStyle = '#fef08a';
+      ctx.beginPath(); ctx.arc(mx, my, 12, 0, Math.PI * 2); ctx.fill();
+      ctx.fillStyle = '#0d2347';
+      ctx.beginPath(); ctx.arc(mx + 5, my - 3, 10, 0, Math.PI * 2); ctx.fill();
+      ctx.restore();
+    }
+
+    // Twinkling stars
     ctx.fillStyle = '#fef9c3';
-    for (let i = 0; i < 16; i++) {
-      const sx = vp.x + ((i * 97) % 100) / 100 * vp.w;
-      const sy = vp.y + ((i * 53) % 100) / 100 * (horizonY - vp.y) * 0.65;
-      const tw = 0.4 + 0.6 * Math.abs(Math.sin(tick * 0.04 + i));
+    for (let i = 0; i < 20; i++) {
+      const sx = vp.x + ((i * 97 + 13) % 100) / 100 * vp.w;
+      const sy = vp.y + ((i * 53 + 7) % 100) / 100 * (horizonY - vp.y) * 0.65;
+      const tw = 0.35 + 0.65 * Math.abs(Math.sin(tick * 0.035 + i));
       ctx.globalAlpha = tw;
-      ctx.fillRect(sx, sy, 2, 2);
+      ctx.fillRect(sx, sy, i % 3 === 0 ? 2.5 : 1.6, i % 3 === 0 ? 2.5 : 1.6);
     }
     ctx.globalAlpha = 1;
 
-    // Snow-Capped Mountains
-    ctx.fillStyle = '#476b9e';
-    ctx.beginPath();
-    ctx.moveTo(vp.x, horizonY);
-    ctx.lineTo(vp.x + vp.w * 0.16, horizonY - vp.h * 0.15);
-    ctx.lineTo(vp.x + vp.w * 0.34, horizonY);
-    ctx.lineTo(vp.x + vp.w * 0.55, horizonY - vp.h * 0.17);
-    ctx.lineTo(vp.x + vp.w * 0.78, horizonY);
-    ctx.lineTo(vp.x + vp.w * 0.92, horizonY - vp.h * 0.13);
-    ctx.lineTo(vp.x + vp.w, horizonY);
-    ctx.closePath();
-    ctx.fill();
+    // Jagged snow-capped mountains with shaded faces
+    const peaks = [
+      { x: 0.14, h: 0.16, w: 0.22 },
+      { x: 0.38, h: 0.12, w: 0.20 },
+      { x: 0.60, h: 0.18, w: 0.24 },
+      { x: 0.88, h: 0.14, w: 0.22 }
+    ];
+    peaks.forEach(pk => {
+      const px = vp.x + vp.w * pk.x;
+      const ph = vp.h * pk.h;
+      const pw = vp.w * pk.w;
+      // Lit left face
+      ctx.fillStyle = '#5377ad';
+      ctx.beginPath();
+      ctx.moveTo(px - pw, horizonY);
+      ctx.lineTo(px, horizonY - ph);
+      ctx.lineTo(px, horizonY);
+      ctx.closePath();
+      ctx.fill();
+      // Shaded right face
+      ctx.fillStyle = '#334e7d';
+      ctx.beginPath();
+      ctx.moveTo(px, horizonY - ph);
+      ctx.lineTo(px + pw, horizonY);
+      ctx.lineTo(px, horizonY);
+      ctx.closePath();
+      ctx.fill();
+      // Snow cap
+      ctx.fillStyle = '#eff6ff';
+      ctx.beginPath();
+      ctx.moveTo(px, horizonY - ph);
+      ctx.lineTo(px - pw * 0.32, horizonY - ph * 0.62);
+      ctx.lineTo(px - pw * 0.1, horizonY - ph * 0.70);
+      ctx.lineTo(px + pw * 0.08, horizonY - ph * 0.58);
+      ctx.lineTo(px + pw * 0.32, horizonY - ph * 0.64);
+      ctx.closePath();
+      ctx.fill();
+    });
 
-    // Snowy Ground
+    // Snowfield ground
     const snowG = ctx.createLinearGradient(vp.x, horizonY, vp.x, vp.y + vp.h);
-    snowG.addColorStop(0, '#dbeafe');
+    snowG.addColorStop(0, '#cfe3fa');
+    snowG.addColorStop(0.45, '#e8f3ff');
     snowG.addColorStop(1, '#f8fafc');
     ctx.fillStyle = snowG;
     ctx.fillRect(vp.x, horizonY, vp.w, vp.y + vp.h - horizonY);
 
-    // Background Sky Spectacles (Alley Viewport)
+    // Horizon pine trees
+    if (!isPinCam) {
+      [0.06, 0.13, 0.22, 0.77, 0.86, 0.94].forEach((f, idx) => {
+        drawPineTree(vp.x + vp.w * f, horizonY + 5, 22 + (idx % 3) * 8);
+      });
+    }
+
+    // Upgraded Background Spectacles (#7)
     if (!isPinCam && ComedyDirector.skyEvent) {
       const e = ComedyDirector.skyEvent;
       const ex = vp.x + e.x * vp.w;
@@ -2209,93 +2520,176 @@
       ctx.save();
       if (e.type === 'rudolph') {
         const bob = Math.sin(e.t * 0.08) * 6;
-        // Banner behind Rudolph
-        ctx.fillStyle = '#fef08a';
+        // Tow rope
+        ctx.strokeStyle = '#fef08a';
+        ctx.lineWidth = 1.5;
+        ctx.beginPath(); ctx.moveTo(ex - 28, ey + bob); ctx.lineTo(ex - 12, ey + bob); ctx.stroke();
+        // Banner with notched swallowtail
+        ctx.fillStyle = '#fef9c3';
         ctx.strokeStyle = '#991b1b';
         ctx.lineWidth = 2;
-        ctx.fillRect(ex - 155, ey + bob - 11, 130, 22);
-        ctx.strokeRect(ex - 155, ey + bob - 11, 130, 22);
+        ctx.beginPath();
+        ctx.moveTo(ex - 166, ey + bob - 12);
+        ctx.lineTo(ex - 28, ey + bob - 12);
+        ctx.lineTo(ex - 28, ey + bob + 12);
+        ctx.lineTo(ex - 166, ey + bob + 12);
+        ctx.lineTo(ex - 158, ey + bob);
+        ctx.closePath();
+        ctx.fill(); ctx.stroke();
         ctx.fillStyle = '#991b1b';
         ctx.font = '900 10px Trebuchet MS';
         ctx.textAlign = 'center';
-        ctx.fillText(e.banner, ex - 90, ey + bob + 4);
-        // Rudolph body + glowing red nose
+        ctx.fillText(e.banner, ex - 94, ey + bob + 4);
+
+        // Rudolph body, antlers, legs & glowing red nose
+        const legSwing = Math.sin(e.t * 0.22) * 5;
+        ctx.strokeStyle = '#5c280b';
+        ctx.lineWidth = 2.5;
+        ctx.beginPath();
+        ctx.moveTo(ex - 8, ey + bob + 4); ctx.lineTo(ex - 12 - legSwing, ey + bob + 14);
+        ctx.moveTo(ex + 6, ey + bob + 4); ctx.lineTo(ex + 10 + legSwing, ey + bob + 14);
+        ctx.stroke();
         ctx.fillStyle = '#78350f';
-        ctx.fillRect(ex - 14, ey + bob - 6, 26, 12);
-        ctx.beginPath(); ctx.arc(ex + 14, ey + bob - 7, 7, 0, Math.PI * 2); ctx.fill();
+        ctx.beginPath(); ctx.ellipse(ex, ey + bob, 14, 7, 0, 0, Math.PI * 2); ctx.fill();
+        ctx.beginPath(); ctx.arc(ex + 14, ey + bob - 7, 6.5, 0, Math.PI * 2); ctx.fill();
+        // Antlers
+        ctx.strokeStyle = '#d97706';
+        ctx.lineWidth = 1.8;
+        ctx.beginPath();
+        ctx.moveTo(ex + 12, ey + bob - 12); ctx.lineTo(ex + 9, ey + bob - 21);
+        ctx.moveTo(ex + 15, ey + bob - 12); ctx.lineTo(ex + 19, ey + bob - 20);
+        ctx.stroke();
+        // Glowing red nose halo
+        ctx.fillStyle = 'rgba(239, 68, 68, 0.35)';
+        ctx.beginPath(); ctx.arc(ex + 22, ey + bob - 6, 8 + Math.sin(e.t * 0.3) * 2, 0, Math.PI * 2); ctx.fill();
         ctx.fillStyle = '#ef4444';
-        ctx.beginPath(); ctx.arc(ex + 22, ey + bob - 6, 4.5, 0, Math.PI * 2); ctx.fill();
+        ctx.beginPath(); ctx.arc(ex + 22, ey + bob - 6, 4.2, 0, Math.PI * 2); ctx.fill();
       } else if (e.type === 'sleigh') {
-        // Runaway Sleigh + 2 chasing elves
+        // Sleigh with curved runners & gift sack
+        ctx.fillStyle = '#15803d';
+        ctx.fillRect(ex - 16, ey - 17, 12, 9);
+        ctx.fillStyle = '#eab308';
+        ctx.fillRect(ex - 2, ey - 15, 10, 7);
         ctx.fillStyle = '#b91c1c';
-        ctx.fillRect(ex - 22, ey - 10, 40, 14);
-        ctx.strokeStyle = '#fde047';
+        ctx.strokeStyle = '#7f1d1d';
         ctx.lineWidth = 2;
-        ctx.beginPath(); ctx.moveTo(ex - 26, ey + 6); ctx.lineTo(ex + 22, ey + 6); ctx.stroke();
-        // Chasing elves
+        ctx.beginPath();
+        ctx.roundRect(ex - 24, ey - 10, 44, 15, 5);
+        ctx.fill(); ctx.stroke();
+        ctx.strokeStyle = '#fde047';
+        ctx.lineWidth = 2.5;
+        ctx.beginPath();
+        ctx.moveTo(ex - 28, ey + 7); ctx.lineTo(ex + 22, ey + 7);
+        ctx.quadraticCurveTo(ex - 34, ey + 7, ex - 30, ey - 2);
+        ctx.stroke();
+        // Two frantic chasing elves
         for (let k = 0; k < 2; k++) {
-          const cx = ex + 42 + k * 24;
-          const hop = Math.abs(Math.sin(e.t * 0.18 + k)) * 6;
+          const cx = ex + 42 + k * 26;
+          const hop = Math.abs(Math.sin(e.t * 0.2 + k)) * 7;
           ctx.fillStyle = '#15803d';
-          ctx.fillRect(cx - 4, ey - 6 - hop, 8, 12);
+          ctx.fillRect(cx - 5, ey - 6 - hop, 10, 12);
+          ctx.fillStyle = '#fed7aa';
+          ctx.beginPath(); ctx.arc(cx, ey - 10 - hop, 4.5, 0, Math.PI * 2); ctx.fill();
           ctx.fillStyle = '#dc2626';
-          ctx.beginPath(); ctx.arc(cx, ey - 10 - hop, 4, 0, Math.PI * 2); ctx.fill();
+          ctx.beginPath(); ctx.moveTo(cx - 5, ey - 13 - hop); ctx.lineTo(cx + 5, ey - 13 - hop); ctx.lineTo(cx + 3, ey - 20 - hop); ctx.closePath(); ctx.fill();
         }
       } else if (e.type === 'toboggan') {
         if (!e.crashed) {
-          ctx.fillStyle = '#92400e';
-          ctx.fillRect(ex - 16, ey + 4, 32, 5);
-          ctx.fillStyle = '#15803d';
-          ctx.fillRect(ex - 5, ey - 8, 10, 12);
-        } else {
-          // Snow poof!
-          ctx.fillStyle = '#ffffff';
+          ctx.strokeStyle = '#78350f';
+          ctx.lineWidth = 4;
           ctx.beginPath();
-          ctx.arc(ex, ey, 16 + Math.sin(e.crashT * 0.2) * 3, 0, Math.PI * 2);
-          ctx.fill();
+          ctx.moveTo(ex - 18, ey + 6); ctx.lineTo(ex + 14, ey + 6);
+          ctx.quadraticCurveTo(ex + 22, ey + 6, ex + 18, ey - 3);
+          ctx.stroke();
+          ctx.fillStyle = '#15803d';
+          ctx.fillRect(ex - 7, ey - 7, 12, 12);
+          ctx.fillStyle = '#dc2626';
+          ctx.beginPath(); ctx.arc(ex - 1, ey - 11, 5, 0, Math.PI * 2); ctx.fill();
+        } else {
+          // Snowdrift crash with kicking elf boots sticking out!
+          ctx.fillStyle = '#ffffff';
+          ctx.strokeStyle = '#93c5fd';
+          ctx.lineWidth = 2;
+          ctx.beginPath();
+          ctx.arc(ex, ey + 2, 18, Math.PI, Math.PI * 2);
+          ctx.fill(); ctx.stroke();
+          const kick = Math.sin(e.crashT * 0.35) * 4;
+          ctx.fillStyle = '#15803d';
+          ctx.fillRect(ex - 7, ey - 16 + kick, 5, 12);
+          ctx.fillRect(ex + 2, ey - 16 - kick, 5, 12);
+          ctx.fillStyle = '#d97706';
+          ctx.fillRect(ex - 9, ey - 20 + kick, 7, 5);
+          ctx.fillRect(ex + 2, ey - 20 - kick, 7, 5);
           ctx.fillStyle = '#991b1b';
           ctx.font = '900 10px Trebuchet MS';
           ctx.textAlign = 'center';
-          ctx.fillText('WIPEOUT!', ex, ey - 18);
+          ctx.fillText('WIPEOUT!', ex, ey - 25);
         }
       } else if (e.type === 'yeti') {
         const peek = Math.sin(Math.min(1, e.t / 70) * Math.PI * 0.5);
+        const yy = ey - peek * 15;
+        // Shaggy Yeti head & waving paw
         ctx.fillStyle = '#e2e8f0';
-        ctx.beginPath();
-        ctx.arc(ex, ey - peek * 12, 14, 0, Math.PI * 2);
-        ctx.fill();
+        ctx.strokeStyle = '#64748b';
+        ctx.lineWidth = 2;
+        ctx.beginPath(); ctx.arc(ex, yy, 15, 0, Math.PI * 2); ctx.fill(); ctx.stroke();
+        ctx.fillStyle = '#cbd5e1';
+        ctx.beginPath(); ctx.ellipse(ex, yy + 2, 10, 8, 0, 0, Math.PI * 2); ctx.fill();
         ctx.fillStyle = '#0f172a';
-        ctx.fillRect(ex - 5, ey - peek * 12 - 3, 3, 3);
-        ctx.fillRect(ex + 2, ey - peek * 12 - 3, 3, 3);
+        ctx.fillRect(ex - 6, yy - 4, 3.5, 3.5);
+        ctx.fillRect(ex + 2.5, yy - 4, 3.5, 3.5);
+        ctx.beginPath(); ctx.arc(ex, yy + 3, 4.5, 0, Math.PI); ctx.stroke();
+        const wave = Math.sin(e.t * 0.2) * 5;
+        ctx.fillStyle = '#e2e8f0';
+        ctx.beginPath(); ctx.arc(ex + 18, yy - 2 + wave, 6, 0, Math.PI * 2); ctx.fill(); ctx.stroke();
       }
       ctx.restore();
     }
 
-    // Dark Ice Cave / Pinsetter Archway
-    const caveL = projectToVP(-LANE.halfW - 0.55, 0, LANE.pitZ - 0.3, vp, isPinCam ? 'pin' : 'alley');
-    const caveR = projectToVP(LANE.halfW + 0.55, 0, LANE.pitZ - 0.3, vp, isPinCam ? 'pin' : 'alley');
-    const caveH = (caveR.x - caveL.x) * (isPinCam ? 0.62 : 0.56);
-    ctx.fillStyle = '#060a14';
+    // North Pole Lodge Ice-Cave Archway with hanging icicles & warm holiday lights
+    const caveL = projectToVP(-LANE.halfW - 0.58, 0, LANE.pitZ - 0.3, vp, isPinCam ? 'pin' : 'alley');
+    const caveR = projectToVP(LANE.halfW + 0.58, 0, LANE.pitZ - 0.3, vp, isPinCam ? 'pin' : 'alley');
+    const caveH = (caveR.x - caveL.x) * (isPinCam ? 0.64 : 0.58);
+    ctx.fillStyle = '#050914';
     ctx.beginPath();
     ctx.moveTo(caveL.x, caveL.y);
     ctx.lineTo(caveL.x, caveL.y - caveH * 0.72);
-    ctx.quadraticCurveTo((caveL.x + caveR.x) * 0.5, caveL.y - caveH * 1.18, caveR.x, caveR.y - caveH * 0.72);
+    ctx.quadraticCurveTo((caveL.x + caveR.x) * 0.5, caveL.y - caveH * 1.2, caveR.x, caveR.y - caveH * 0.72);
     ctx.lineTo(caveR.x, caveR.y);
     ctx.closePath();
     ctx.fill();
 
-    // Wooden North Pole Lodge Trim + Twinkling Lights
+    // Wooden timber arch frame
     ctx.strokeStyle = '#78350f';
-    ctx.lineWidth = isPinCam ? 6 : 3;
+    ctx.lineWidth = isPinCam ? 8 : 4;
     ctx.stroke();
+
+    // Hanging icicles along the cave lip
+    ctx.fillStyle = '#e0f2fe';
+    const icicleCount = isPinCam ? 11 : 7;
+    for (let i = 1; i < icicleCount; i++) {
+      const t = i / icicleCount;
+      const ix = caveL.x + (caveR.x - caveL.x) * t;
+      const iy = caveL.y - caveH * (0.72 + Math.sin(t * Math.PI) * 0.24);
+      const ih = (isPinCam ? 12 : 6) + (i % 3) * (isPinCam ? 5 : 2);
+      ctx.beginPath();
+      ctx.moveTo(ix - (isPinCam ? 4 : 2), iy);
+      ctx.lineTo(ix + (isPinCam ? 4 : 2), iy);
+      ctx.lineTo(ix, iy + ih);
+      ctx.closePath();
+      ctx.fill();
+    }
+
+    // Twinkling lodge string lights
     const bulbColors = ['#ef4444', '#22c55e', '#facc15', '#38bdf8'];
-    for (let i = 0; i < 8; i++) {
-      const t = (i + 0.5) / 8;
+    for (let i = 0; i < 9; i++) {
+      const t = (i + 0.5) / 9;
       const bx = caveL.x + (caveR.x - caveL.x) * t;
       const by = caveL.y - caveH * (0.72 + Math.sin(t * Math.PI) * 0.25);
-      ctx.fillStyle = bulbColors[(i + Math.floor(tick / 20)) % bulbColors.length];
+      const col = bulbColors[(i + Math.floor(tick / 18)) % bulbColors.length];
+      ctx.fillStyle = col;
       ctx.beginPath();
-      ctx.arc(bx, by, isPinCam ? 4 : 2.2, 0, Math.PI * 2);
+      ctx.arc(bx, by, isPinCam ? 4.4 : 2.5, 0, Math.PI * 2);
       ctx.fill();
     }
   }
@@ -2304,54 +2698,79 @@
     const zNear = mode === 'alley' ? -0.4 : 13.6;
     const zFar = LANE.pitZ;
 
-    // Gutters
+    // Sculpted snowy gutter shoulders
+    const sl1 = projectToVP(-LANE.halfW - LANE.gutterW - 0.55, 0.22, zNear, vp, mode);
+    const sl2 = projectToVP(-LANE.halfW - LANE.gutterW, 0, zNear, vp, mode);
+    const sl3 = projectToVP(-LANE.halfW - LANE.gutterW, 0, zFar, vp, mode);
+    const sl4 = projectToVP(-LANE.halfW - LANE.gutterW - 0.55, 0.22, zFar, vp, mode);
+    drawQuad3D(sl1, sl2, sl3, sl4, '#93c5fd');
+
+    const sr1 = projectToVP(LANE.halfW + LANE.gutterW, 0, zNear, vp, mode);
+    const sr2 = projectToVP(LANE.halfW + LANE.gutterW + 0.55, 0.22, zNear, vp, mode);
+    const sr3 = projectToVP(LANE.halfW + LANE.gutterW + 0.55, 0.22, zFar, vp, mode);
+    const sr4 = projectToVP(LANE.halfW + LANE.gutterW, 0, zFar, vp, mode);
+    drawQuad3D(sr1, sr2, sr3, sr4, '#93c5fd');
+
+    // Deep icy gutters
     const gl1 = projectToVP(-LANE.halfW - LANE.gutterW, 0, zNear, vp, mode);
     const gl2 = projectToVP(-LANE.halfW, 0, zNear, vp, mode);
     const gl3 = projectToVP(-LANE.halfW, 0, zFar, vp, mode);
     const gl4 = projectToVP(-LANE.halfW - LANE.gutterW, 0, zFar, vp, mode);
-    drawQuad3D(gl1, gl2, gl3, gl4, '#1e3a5f');
+    drawQuad3D(gl1, gl2, gl3, gl4, '#172e4f');
 
     const gr1 = projectToVP(LANE.halfW, 0, zNear, vp, mode);
     const gr2 = projectToVP(LANE.halfW + LANE.gutterW, 0, zNear, vp, mode);
     const gr3 = projectToVP(LANE.halfW + LANE.gutterW, 0, zFar, vp, mode);
     const gr4 = projectToVP(LANE.halfW, 0, zFar, vp, mode);
-    drawQuad3D(gr1, gr2, gr3, gr4, '#1e3a5f');
+    drawQuad3D(gr1, gr2, gr3, gr4, '#172e4f');
 
-    // Glossy Icy Lane Surface
+    // Glossy icy lane surface with specular center sheen
     const l1 = projectToVP(-LANE.halfW, 0, zNear, vp, mode);
     const l2 = projectToVP(LANE.halfW, 0, zNear, vp, mode);
     const l3 = projectToVP(LANE.halfW, 0, zFar, vp, mode);
     const l4 = projectToVP(-LANE.halfW, 0, zFar, vp, mode);
     const laneG = ctx.createLinearGradient(l1.x, l1.y, l2.x, l2.y);
-    laneG.addColorStop(0, '#38bdf8');
-    laneG.addColorStop(0.5, '#e0f2fe');
-    laneG.addColorStop(1, '#38bdf8');
-    drawQuad3D(l1, l2, l3, l4, laneG, '#0284c7');
+    laneG.addColorStop(0, '#0ea5e9');
+    laneG.addColorStop(0.25, '#7dd3fc');
+    laneG.addColorStop(0.5, '#f0f9ff');
+    laneG.addColorStop(0.75, '#7dd3fc');
+    laneG.addColorStop(1, '#0ea5e9');
+    drawQuad3D(l1, l2, l3, l4, laneG, '#0369a1');
 
-    // 1999 Classic Aim Chevrons & Curved Hook Trajectory Preview (Alley only)
+    // Subtle ice-board lines for depth perception
+    ctx.strokeStyle = 'rgba(2, 132, 199, 0.22)';
+    ctx.lineWidth = 1;
+    for (let b = -3; b <= 3; b++) {
+      const bx = (b / 4) * LANE.halfW;
+      const bNear = projectToVP(bx, 0, zNear, vp, mode);
+      const bFar = projectToVP(bx, 0, zFar, vp, mode);
+      ctx.beginPath(); ctx.moveTo(bNear.x, bNear.y); ctx.lineTo(bFar.x, bFar.y); ctx.stroke();
+    }
+
     if (mode === 'alley') {
-      // Foul Line
       const fL = projectToVP(-LANE.halfW, 0, 1.0, vp, mode);
       const fR = projectToVP(LANE.halfW, 0, 1.0, vp, mode);
       ctx.strokeStyle = '#dc2626';
-      ctx.lineWidth = 2.5;
+      ctx.lineWidth = 3;
       ctx.beginPath(); ctx.moveTo(fL.x, fL.y); ctx.lineTo(fR.x, fR.y); ctx.stroke();
 
-      // 11 Red/Orange Aim Chevrons
+      // Classic aiming chevrons
       for (let i = -5; i <= 5; i++) {
         const cx = (i / 5) * (LANE.halfW * 0.85);
         const cp = projectToVP(cx, 0, 3.6, vp, mode);
         const active = (gameState === STATE.AIM || gameState === STATE.POWER) && Math.abs(aimVal - i / 5) < 0.14;
         ctx.fillStyle = active ? '#facc15' : '#991b1b';
+        ctx.strokeStyle = '#450a0a';
+        ctx.lineWidth = 1;
         ctx.beginPath();
-        ctx.moveTo(cp.x, cp.y - 8);
-        ctx.lineTo(cp.x - 5, cp.y + 4);
-        ctx.lineTo(cp.x + 5, cp.y + 4);
+        ctx.moveTo(cp.x, cp.y - 9);
+        ctx.lineTo(cp.x - 5.5, cp.y + 4);
+        ctx.lineTo(cp.x + 5.5, cp.y + 4);
         ctx.closePath();
-        ctx.fill();
+        ctx.fill(); ctx.stroke();
       }
 
-      // Live Curved Dotted Hook Trajectory Preview
+      // Live curved hook trajectory preview
       if (gameState === STATE.AIM || gameState === STATE.POWER) {
         let tx = santaX;
         let tz = 0.5;
@@ -2365,55 +2784,117 @@
           if (tz > LANE.headPinZ) break;
           if (step % 2 === 0) {
             const tp = projectToVP(tx, 0.05, tz, vp, mode);
-            ctx.fillStyle = Math.abs(spinVal) > 0.12 ? '#38bdf8' : '#fde047';
+            ctx.fillStyle = Math.abs(spinVal) > 0.12 ? '#0284c7' : '#eab308';
+            ctx.strokeStyle = '#ffffff';
+            ctx.lineWidth = 1;
             ctx.beginPath();
-            ctx.arc(tp.x, tp.y, Math.max(2, tp.s * 0.055), 0, Math.PI * 2);
-            ctx.fill();
+            ctx.arc(tp.x, tp.y, Math.max(2.2, tp.s * 0.058), 0, Math.PI * 2);
+            ctx.fill(); ctx.stroke();
           }
         }
         ctx.restore();
       }
 
-      // Lane Distractions (Reindeer, White Rabbit, Santa-Hat Frog)
+      // Upgraded Lane Distractions (Reindeer, White Rabbit, Santa-Hat Frog)
       const d = ComedyDirector.laneEvent;
       if (d) {
         const dp = projectToVP(d.x, 0, d.z, vp, mode);
-        const ds = dp.s * 0.34;
+        const ds = dp.s * 0.36;
         ctx.save();
         ctx.translate(dp.x, dp.y);
+        // Shadow
+        ctx.fillStyle = 'rgba(15, 23, 42, 0.22)';
+        ctx.beginPath(); ctx.ellipse(0, 0, ds * 0.55, ds * 0.15, 0, 0, Math.PI * 2); ctx.fill();
+
         if (d.type === 'reindeer') {
-          if (d.knockedOut) ctx.rotate(Math.PI * 0.5);
-          ctx.fillStyle = '#78350f';
-          ctx.fillRect(-ds * 0.65, -ds * 0.9, ds * 1.3, ds * 0.52);
-          ctx.fillRect(-ds * 0.55, -ds * 0.4, ds * 0.18, ds * 0.45);
-          ctx.fillRect(ds * 0.35, -ds * 0.4, ds * 0.18, ds * 0.45);
-          ctx.beginPath(); ctx.arc(d.side * -ds * 0.65, -ds * 1.05, ds * 0.28, 0, Math.PI * 2); ctx.fill();
+          if (d.knockedOut) {
+            ctx.translate(0, -ds * 0.2);
+            ctx.rotate(Math.PI * 0.5);
+          }
+          // Body & legs with outline
+          ctx.fillStyle = '#854d0e';
+          ctx.strokeStyle = '#422006';
+          ctx.lineWidth = 1.6;
+          ctx.fillRect(-ds * 0.52, -ds * 0.42, ds * 0.16, ds * 0.44);
+          ctx.fillRect(ds * 0.36, -ds * 0.42, ds * 0.16, ds * 0.44);
+          ctx.beginPath(); ctx.roundRect(-ds * 0.68, -ds * 0.92, ds * 1.36, ds * 0.55, ds * 0.16); ctx.fill(); ctx.stroke();
+          // White fluffy tail
+          ctx.fillStyle = '#f8fafc';
+          ctx.beginPath(); ctx.arc(d.side * ds * 0.68, -ds * 0.72, ds * 0.12, 0, Math.PI * 2); ctx.fill();
+          // Head & antlers
+          const hx = d.side * -ds * 0.66;
+          const hy = -ds * 1.08;
+          ctx.fillStyle = '#854d0e';
+          ctx.beginPath(); ctx.ellipse(hx, hy, ds * 0.28, ds * 0.22, 0, 0, Math.PI * 2); ctx.fill(); ctx.stroke();
+          ctx.strokeStyle = '#d97706';
+          ctx.lineWidth = 2;
+          ctx.beginPath();
+          ctx.moveTo(hx - ds * 0.08, hy - ds * 0.18); ctx.lineTo(hx - ds * 0.22, hy - ds * 0.52);
+          ctx.moveTo(hx + ds * 0.08, hy - ds * 0.18); ctx.lineTo(hx + ds * 0.22, hy - ds * 0.52);
+          ctx.stroke();
+          // Eye & nose
+          ctx.fillStyle = '#0f172a';
+          ctx.beginPath(); ctx.arc(hx + d.side * -ds * 0.08, hy - ds * 0.04, ds * 0.05, 0, Math.PI * 2); ctx.fill();
+          ctx.beginPath(); ctx.arc(hx + d.side * -ds * 0.26, hy + ds * 0.02, ds * 0.07, 0, Math.PI * 2); ctx.fill();
           if (d.pooped && !d.knockedOut) {
             ctx.fillStyle = '#451a03';
-            ctx.beginPath(); ctx.arc(d.side * ds * 0.72, -ds * 0.08, ds * 0.14, 0, Math.PI * 2); ctx.fill();
+            ctx.beginPath(); ctx.arc(d.side * ds * 0.74, -ds * 0.08, ds * 0.13, 0, Math.PI * 2); ctx.fill();
+            ctx.beginPath(); ctx.arc(d.side * ds * 0.74, -ds * 0.18, ds * 0.08, 0, Math.PI * 2); ctx.fill();
+          }
+          if (d.knockedOut) {
+            // Dizzy stars
+            ctx.fillStyle = '#fde047';
+            for (let st = 0; st < 3; st++) {
+              const ang = tick * 0.15 + st * 2.1;
+              ctx.beginPath(); ctx.arc(hx + Math.cos(ang) * ds * 0.35, hy + Math.sin(ang) * ds * 0.2, ds * 0.07, 0, Math.PI * 2); ctx.fill();
+            }
           }
         } else if (d.type === 'rabbit') {
-          const hop = Math.abs(Math.sin(d.t * 0.2)) * ds * 0.35;
+          const hop = Math.abs(Math.sin(d.t * 0.2)) * ds * 0.38;
           ctx.fillStyle = '#ffffff';
-          ctx.beginPath(); ctx.ellipse(0, -ds * 0.28 - hop, ds * 0.34, ds * 0.24, 0, 0, Math.PI * 2); ctx.fill();
-          ctx.fillRect(-ds * 0.12, -ds * 0.72 - hop, ds * 0.1, ds * 0.35);
-          ctx.fillRect(ds * 0.05, -ds * 0.72 - hop, ds * 0.1, ds * 0.35);
+          ctx.strokeStyle = '#64748b';
+          ctx.lineWidth = 1.5;
+          ctx.beginPath(); ctx.ellipse(0, -ds * 0.28 - hop, ds * 0.35, ds * 0.25, 0, 0, Math.PI * 2); ctx.fill(); ctx.stroke();
+          // Ears with pink inner
+          ctx.beginPath(); ctx.ellipse(-ds * 0.1, -ds * 0.66 - hop, ds * 0.08, ds * 0.24, -0.1, 0, Math.PI * 2); ctx.fill(); ctx.stroke();
+          ctx.beginPath(); ctx.ellipse(ds * 0.1, -ds * 0.66 - hop, ds * 0.08, ds * 0.24, 0.1, 0, Math.PI * 2); ctx.fill(); ctx.stroke();
+          ctx.fillStyle = '#fda4af';
+          ctx.beginPath(); ctx.ellipse(-ds * 0.1, -ds * 0.66 - hop, ds * 0.04, ds * 0.14, -0.1, 0, Math.PI * 2); ctx.fill();
+          ctx.beginPath(); ctx.ellipse(ds * 0.1, -ds * 0.66 - hop, ds * 0.04, ds * 0.14, 0.1, 0, Math.PI * 2); ctx.fill();
+          // Eye
+          ctx.fillStyle = '#0f172a';
+          ctx.beginPath(); ctx.arc(d.dir * ds * 0.16, -ds * 0.34 - hop, ds * 0.045, 0, Math.PI * 2); ctx.fill();
         } else if (d.type === 'frog') {
           if (d.squished) {
             ctx.fillStyle = '#22c55e';
-            ctx.beginPath(); ctx.ellipse(0, -2, ds * 0.55, ds * 0.12, 0, 0, Math.PI * 2); ctx.fill();
+            ctx.strokeStyle = '#14532d';
+            ctx.lineWidth = 1.5;
+            ctx.beginPath(); ctx.ellipse(0, -2, ds * 0.62, ds * 0.13, 0, 0, Math.PI * 2); ctx.fill(); ctx.stroke();
+            ctx.fillStyle = '#dc2626';
+            ctx.fillRect(-ds * 0.18, -ds * 0.12, ds * 0.36, ds * 0.08);
           } else {
-            const hop = Math.abs(Math.sin(d.t * 0.16)) * ds * 0.32;
+            const hop = Math.abs(Math.sin(d.t * 0.16)) * ds * 0.34;
             ctx.fillStyle = '#16a34a';
-            ctx.beginPath(); ctx.ellipse(0, -ds * 0.22 - hop, ds * 0.32, ds * 0.22, 0, 0, Math.PI * 2); ctx.fill();
-            // Tiny Santa Hat on frog
+            ctx.strokeStyle = '#14532d';
+            ctx.lineWidth = 1.5;
+            ctx.beginPath(); ctx.ellipse(0, -ds * 0.22 - hop, ds * 0.34, ds * 0.23, 0, 0, Math.PI * 2); ctx.fill(); ctx.stroke();
+            // Bulging cartoon frog eyes
+            ctx.fillStyle = '#ffffff';
+            ctx.beginPath(); ctx.arc(-ds * 0.14, -ds * 0.42 - hop, ds * 0.1, 0, Math.PI * 2); ctx.fill(); ctx.stroke();
+            ctx.beginPath(); ctx.arc(ds * 0.14, -ds * 0.42 - hop, ds * 0.1, 0, Math.PI * 2); ctx.fill(); ctx.stroke();
+            ctx.fillStyle = '#0f172a';
+            ctx.beginPath(); ctx.arc(-ds * 0.14, -ds * 0.42 - hop, ds * 0.045, 0, Math.PI * 2); ctx.fill();
+            ctx.beginPath(); ctx.arc(ds * 0.14, -ds * 0.42 - hop, ds * 0.045, 0, Math.PI * 2); ctx.fill();
+            // Santa Hat
             ctx.fillStyle = '#dc2626';
             ctx.beginPath();
-            ctx.moveTo(-ds * 0.2, -ds * 0.38 - hop);
-            ctx.lineTo(ds * 0.2, -ds * 0.38 - hop);
-            ctx.lineTo(0, -ds * 0.72 - hop);
+            ctx.moveTo(-ds * 0.22, -ds * 0.44 - hop);
+            ctx.lineTo(ds * 0.22, -ds * 0.44 - hop);
+            ctx.lineTo(0, -ds * 0.80 - hop);
             ctx.closePath();
             ctx.fill();
+            ctx.fillStyle = '#ffffff';
+            ctx.beginPath(); ctx.arc(0, -ds * 0.82 - hop, ds * 0.07, 0, Math.PI * 2); ctx.fill();
           }
         }
         ctx.restore();
@@ -2431,14 +2912,15 @@
     const s = p.s * 0.34;
     if (s < 3) return;
 
+    const ink = Math.max(1, s * 0.055);
     ctx.save();
     ctx.translate(p.x, p.y);
 
-    // Shadow on ice
+    // Ground shadow
     if (pin.standing && liftOffset < 0.2) {
-      ctx.fillStyle = 'rgba(15, 23, 42, 0.26)';
+      ctx.fillStyle = 'rgba(15, 23, 42, 0.28)';
       ctx.beginPath();
-      ctx.ellipse(0, 0, s * 0.55, s * 0.16, 0, 0, Math.PI * 2);
+      ctx.ellipse(0, 0, s * 0.56, s * 0.16, 0, 0, Math.PI * 2);
       ctx.fill();
     }
 
@@ -2449,173 +2931,347 @@
       ctx.rotate(sway);
     }
 
-    // Curled Jingle-Bell Shoes
-    const kick = pin.gag === 'grabbed' ? Math.sin(tick * 0.24 + pin.id) * s * 0.18 : 0;
-    ctx.fillStyle = '#d97706';
-    ctx.beginPath();
-    ctx.ellipse(-s * 0.26, -s * 0.08 + kick, s * 0.22, s * 0.12, 0, 0, Math.PI * 2);
-    ctx.ellipse(s * 0.26, -s * 0.08 - kick, s * 0.22, s * 0.12, 0, 0, Math.PI * 2);
-    ctx.fill();
+    // =======================================================================
+    // REDESIGNED MOONING ANIMATION (#7): Full Back-View Bend-Over & Spank!
+    // =======================================================================
+    if (pin.gag === 'moon' && pin.standing) {
+      const wiggle = Math.sin(tick * 0.18 + pin.id) * s * 0.08;
 
-    // Knocked-Down Pants-Down Butt Gag
-    if (!pin.standing && pin.pantsDown) {
-      ctx.fillStyle = '#fecaca';
+      // Curled elf shoes planted wide (seen from behind)
+      ctx.fillStyle = '#d97706';
+      ctx.strokeStyle = '#0f172a';
+      ctx.lineWidth = ink;
       ctx.beginPath();
-      ctx.arc(-s * 0.15, -s * 0.34, s * 0.2, 0, Math.PI * 2);
-      ctx.arc(s * 0.15, -s * 0.34, s * 0.2, 0, Math.PI * 2);
+      ctx.ellipse(-s * 0.30, -s * 0.10, s * 0.20, s * 0.11, 0, 0, Math.PI * 2);
+      ctx.ellipse(s * 0.30, -s * 0.10, s * 0.20, s * 0.11, 0, 0, Math.PI * 2);
+      ctx.fill(); ctx.stroke();
+
+      // Bent-over back of green tunic (hunched forward)
+      ctx.fillStyle = '#15803d';
+      ctx.beginPath();
+      ctx.roundRect(-s * 0.36, -s * 0.96, s * 0.72, s * 0.52, s * 0.14);
+      ctx.fill(); ctx.stroke();
+
+      // Back of head & red Santa hat (NO face visible — clearly turned around!)
+      ctx.fillStyle = '#fed7aa';
+      ctx.beginPath();
+      ctx.arc(-s * 0.24, -s * 1.06, s * 0.10, 0, Math.PI * 2); // Left ear
+      ctx.arc(s * 0.24, -s * 1.06, s * 0.10, 0, Math.PI * 2);  // Right ear
+      ctx.fill(); ctx.stroke();
+      ctx.fillStyle = '#dc2626';
+      ctx.beginPath();
+      ctx.arc(0, -s * 1.08, s * 0.30, 0, Math.PI * 2);
+      ctx.fill(); ctx.stroke();
+      ctx.fillStyle = '#ffffff';
+      ctx.fillRect(-s * 0.32, -s * 0.92, s * 0.64, s * 0.11);
+      ctx.beginPath(); ctx.arc(0, -s * 1.24, s * 0.11, 0, Math.PI * 2); ctx.fill(); ctx.stroke();
+
+      // Red-and-white striped long-johns hips with unbuttoned rear flap hanging down
+      ctx.fillStyle = '#ef4444';
+      ctx.beginPath();
+      ctx.roundRect(-s * 0.34 + wiggle, -s * 0.62, s * 0.68, s * 0.44, s * 0.16);
+      ctx.fill(); ctx.stroke();
+
+      // Hanging unbuttoned drop-seat flap below the butt
+      ctx.fillStyle = '#b91c1c';
+      ctx.beginPath();
+      ctx.roundRect(-s * 0.20 + wiggle, -s * 0.24, s * 0.40, s * 0.20, s * 0.06);
+      ctx.fill(); ctx.stroke();
+      ctx.fillStyle = '#fef08a';
+      ctx.beginPath();
+      ctx.arc(-s * 0.10 + wiggle, -s * 0.12, s * 0.035, 0, Math.PI * 2);
+      ctx.arc(s * 0.10 + wiggle, -s * 0.12, s * 0.035, 0, Math.PI * 2);
       ctx.fill();
+
+      // Clean cartoon rear cheeks (clearly outlined with center crease)
+      ctx.fillStyle = '#fecaca';
+      ctx.strokeStyle = '#9a3412';
+      ctx.lineWidth = ink;
+      ctx.beginPath();
+      ctx.arc(-s * 0.15 + wiggle, -s * 0.42, s * 0.21, 0, Math.PI * 2);
+      ctx.arc(s * 0.15 + wiggle, -s * 0.42, s * 0.21, 0, Math.PI * 2);
+      ctx.fill(); ctx.stroke();
+
+      // Mittened hand slapping the right cheek with comic smack lines
+      const slapPhase = Math.sin(tick * 0.22 + pin.id);
+      const handX = s * 0.26 + wiggle + Math.max(0, slapPhase) * s * 0.20;
+      const handY = -s * 0.42 - Math.max(0, slapPhase) * s * 0.08;
+      ctx.fillStyle = '#15803d';
+      ctx.strokeStyle = '#0f172a';
+      ctx.beginPath(); ctx.arc(handX, handY, s * 0.12, 0, Math.PI * 2); ctx.fill(); ctx.stroke();
+
+      if (slapPhase < -0.5) {
+        ctx.strokeStyle = '#facc15';
+        ctx.lineWidth = Math.max(1.5, s * 0.06);
+        for (let r = 0; r < 3; r++) {
+          const ang = -0.5 + r * 0.5;
+          ctx.beginPath();
+          ctx.moveTo(s * 0.28 + wiggle + Math.cos(ang) * s * 0.14, -s * 0.42 + Math.sin(ang) * s * 0.14);
+          ctx.lineTo(s * 0.28 + wiggle + Math.cos(ang) * s * 0.28, -s * 0.42 + Math.sin(ang) * s * 0.28);
+          ctx.stroke();
+        }
+      }
+
+      ctx.restore();
+      return;
     }
 
-    // Green Elf Tunic + Belt + Raggedy Patch
-    ctx.fillStyle = '#15803d';
+    // Standard / Knocked-Down / Other Gag Elf Rendering
+    // Curled Jingle-Bell Elf Shoes
+    const kick = pin.gag === 'grabbed' ? Math.sin(tick * 0.24 + pin.id) * s * 0.18 : 0;
+    ctx.fillStyle = '#d97706';
+    ctx.strokeStyle = '#0f172a';
+    ctx.lineWidth = ink;
+    [-1, 1].forEach(side => {
+      const ky = side === -1 ? kick : -kick;
+      ctx.beginPath();
+      ctx.ellipse(side * s * 0.26, -s * 0.09 + ky, s * 0.22, s * 0.11, side * -0.18, 0, Math.PI * 2);
+      ctx.fill(); ctx.stroke();
+      // Curled toe & jingle bell
+      ctx.fillStyle = '#facc15';
+      ctx.beginPath(); ctx.arc(side * s * 0.45, -s * 0.16 + ky, s * 0.065, 0, Math.PI * 2); ctx.fill(); ctx.stroke();
+      ctx.fillStyle = '#d97706';
+    });
+
+    // Knocked-down flipped pants-down gag (red striped long-johns flap)
+    if (!pin.standing && pin.pantsDown) {
+      ctx.fillStyle = '#fecaca';
+      ctx.strokeStyle = '#9a3412';
+      ctx.beginPath();
+      ctx.arc(-s * 0.15, -s * 0.34, s * 0.20, 0, Math.PI * 2);
+      ctx.arc(s * 0.15, -s * 0.34, s * 0.20, 0, Math.PI * 2);
+      ctx.fill(); ctx.stroke();
+    }
+
+    // Shaded Raggedy Green Elf Tunic
+    const tunicG = ctx.createLinearGradient(-s * 0.35, -s * 0.9, s * 0.35, -s * 0.2);
+    tunicG.addColorStop(0, '#22c55e');
+    tunicG.addColorStop(1, '#14532d');
+    ctx.fillStyle = tunicG;
+    ctx.strokeStyle = '#0f172a';
+    ctx.lineWidth = ink;
     ctx.beginPath();
-    ctx.moveTo(-s * 0.36, -s * 0.18);
-    ctx.lineTo(s * 0.36, -s * 0.18);
+    ctx.moveTo(-s * 0.38, -s * 0.18);
+    ctx.lineTo(-s * 0.18, -s * 0.24);
+    ctx.lineTo(0, -s * 0.16);
+    ctx.lineTo(s * 0.18, -s * 0.24);
+    ctx.lineTo(s * 0.38, -s * 0.18);
     ctx.lineTo(s * 0.28, -s * 0.92);
     ctx.lineTo(-s * 0.28, -s * 0.92);
     ctx.closePath();
-    ctx.fill();
-    ctx.strokeStyle = '#052e16';
-    ctx.lineWidth = Math.max(1, s * 0.05);
-    ctx.stroke();
+    ctx.fill(); ctx.stroke();
 
+    // Scalloped red jester collar
+    ctx.fillStyle = '#dc2626';
+    ctx.beginPath();
+    ctx.moveTo(-s * 0.30, -s * 0.90);
+    ctx.lineTo(-s * 0.14, -s * 0.76);
+    ctx.lineTo(0, -s * 0.88);
+    ctx.lineTo(s * 0.14, -s * 0.76);
+    ctx.lineTo(s * 0.30, -s * 0.90);
+    ctx.closePath();
+    ctx.fill(); ctx.stroke();
+
+    // Stitched tunic patch (raggedy overworked look)
     if (pin.hasPatch) {
       ctx.fillStyle = '#a16207';
-      ctx.fillRect(-s * 0.22, -s * 0.44, s * 0.18, s * 0.16);
+      ctx.fillRect(-s * 0.24, -s * 0.42, s * 0.18, s * 0.15);
+      ctx.strokeStyle = '#451a03';
+      ctx.lineWidth = Math.max(0.8, s * 0.03);
+      ctx.strokeRect(-s * 0.24, -s * 0.42, s * 0.18, s * 0.15);
     }
 
-    // Belt & Buckle
+    // Belt & shiny gold buckle
     ctx.fillStyle = '#0f172a';
-    ctx.fillRect(-s * 0.33, -s * 0.48, s * 0.66, s * 0.12);
+    ctx.fillRect(-s * 0.34, -s * 0.50, s * 0.68, s * 0.12);
     ctx.fillStyle = '#facc15';
-    ctx.fillRect(-s * 0.1, -s * 0.49, s * 0.2, s * 0.14);
+    ctx.strokeStyle = '#713f12';
+    ctx.lineWidth = Math.max(1, s * 0.035);
+    ctx.fillRect(-s * 0.11, -s * 0.52, s * 0.22, s * 0.16);
+    ctx.strokeRect(-s * 0.11, -s * 0.52, s * 0.22, s * 0.16);
 
-    // Mooning Gag (Turned around, bare cheeks + spank slap)
-    if (pin.gag === 'moon' && pin.standing) {
-      ctx.fillStyle = '#fecaca';
-      ctx.beginPath();
-      ctx.arc(-s * 0.16, -s * 0.46, s * 0.21, 0, Math.PI * 2);
-      ctx.arc(s * 0.16, -s * 0.46, s * 0.21, 0, Math.PI * 2);
-      ctx.fill();
-      const slap = Math.sin(tick * 0.16) * s * 0.15;
-      ctx.fillStyle = '#fde68a';
-      ctx.beginPath();
-      ctx.arc(s * 0.24 + slap, -s * 0.46, s * 0.12, 0, Math.PI * 2);
-      ctx.fill();
-    }
+    // Arms (headless panic wave / screaming / idle)
+    const armWave = (pin.gag === 'headless' || pin.gag === 'scream' || pin.gag === 'grabbed')
+      ? Math.sin(tick * 0.28 + pin.id) * s * 0.22 : 0;
+    ctx.strokeStyle = '#15803d';
+    ctx.lineWidth = Math.max(2, s * 0.14);
+    ctx.lineCap = 'round';
+    ctx.beginPath();
+    ctx.moveTo(-s * 0.28, -s * 0.80);
+    ctx.lineTo(-s * 0.46, -s * 0.58 - Math.abs(armWave));
+    ctx.moveTo(s * 0.28, -s * 0.80);
+    ctx.lineTo(s * 0.46, -s * 0.58 - Math.abs(armWave));
+    ctx.stroke();
 
-    // Elliott Fart Cloud
+    // Fart Cloud Gag
     if (pin.gag === 'fart' && pin.standing) {
-      ctx.fillStyle = 'rgba(132, 204, 22, 0.72)';
+      ctx.fillStyle = 'rgba(132, 204, 22, 0.78)';
+      ctx.strokeStyle = '#3f6212';
+      ctx.lineWidth = ink;
       ctx.beginPath();
       ctx.arc(0, s * 0.08, s * 0.48, 0, Math.PI * 2);
-      ctx.arc(-s * 0.28, s * 0.18, s * 0.32, 0, Math.PI * 2);
-      ctx.fill();
+      ctx.arc(-s * 0.30, s * 0.16, s * 0.32, 0, Math.PI * 2);
+      ctx.arc(s * 0.30, s * 0.14, s * 0.28, 0, Math.PI * 2);
+      ctx.fill(); ctx.stroke();
     }
 
     // Flipping the Bird Gag
     if (pin.gag === 'bird' && pin.standing) {
-      const jab = Math.sin(tick * 0.14) * s * 0.08;
+      const jab = Math.sin(tick * 0.16) * s * 0.08;
       ctx.fillStyle = '#fde68a';
-      ctx.fillRect(s * 0.32, -s * 0.96 + jab, s * 0.12, s * 0.32);
-      ctx.fillRect(s * 0.26, -s * 0.76 + jab, s * 0.24, s * 0.14);
+      ctx.strokeStyle = '#0f172a';
+      ctx.lineWidth = ink;
+      ctx.beginPath();
+      ctx.roundRect(s * 0.33, -s * 1.04 + jab, s * 0.12, s * 0.36, s * 0.05);
+      ctx.fill(); ctx.stroke();
+      ctx.beginPath();
+      ctx.roundRect(s * 0.25, -s * 0.78 + jab, s * 0.28, s * 0.16, s * 0.06);
+      ctx.fill(); ctx.stroke();
     }
 
     // "SANTA SUX!" Protest Sign
     if (pin.gag === 'sign' && pin.standing && mode === 'pin') {
       ctx.fillStyle = '#78350f';
-      ctx.fillRect(s * 0.3, -s * 1.45, s * 0.08, s * 0.9);
+      ctx.fillRect(s * 0.32, -s * 1.46, s * 0.08, s * 0.90);
       ctx.fillStyle = '#fefce8';
       ctx.strokeStyle = '#0f172a';
-      ctx.lineWidth = 1.5;
-      ctx.fillRect(s * 0.02, -s * 1.85, s * 0.95, s * 0.48);
-      ctx.strokeRect(s * 0.02, -s * 1.85, s * 0.95, s * 0.48);
+      ctx.lineWidth = 1.8;
+      ctx.fillRect(s * 0.02, -s * 1.88, s * 0.98, s * 0.50);
+      ctx.strokeRect(s * 0.02, -s * 1.88, s * 0.98, s * 0.50);
       ctx.fillStyle = '#991b1b';
-      ctx.font = `900 ${Math.max(8, Math.floor(s * 0.21))}px Trebuchet MS`;
+      ctx.font = `900 ${Math.max(8, Math.floor(s * 0.22))}px Trebuchet MS`;
       ctx.textAlign = 'center';
-      ctx.fillText('SANTA', s * 0.5, -s * 1.64);
-      ctx.fillText('SUX!', s * 0.5, -s * 1.44);
+      ctx.fillText('SANTA', s * 0.51, -s * 1.66);
+      ctx.fillText('SUX!', s * 0.51, -s * 1.45);
     }
 
-    // Head (lifts up cleanly if decapitated by pinsetter!)
+    // Head (lifts up cleanly during pinsetter decapitation!)
     ctx.save();
     if (pin.headLiftY > 0) {
       ctx.translate(0, -pin.headLiftY * s * 0.95);
     }
+
+    // Pointy Elf Ears
     const faceColor = pin.gag === 'barf' ? '#bef264' : '#fed7aa';
     ctx.fillStyle = faceColor;
-    ctx.beginPath();
-    ctx.arc(0, -s * 1.15, s * 0.34, 0, Math.PI * 2);
-    ctx.fill();
-    ctx.strokeStyle = '#7c2d12';
-    ctx.lineWidth = Math.max(1, s * 0.04);
-    ctx.stroke();
+    ctx.strokeStyle = '#0f172a';
+    ctx.lineWidth = ink;
+    [-1, 1].forEach(side => {
+      ctx.beginPath();
+      ctx.moveTo(side * s * 0.28, -s * 1.22);
+      ctx.lineTo(side * s * 0.52, -s * 1.26);
+      ctx.lineTo(side * s * 0.28, -s * 1.08);
+      ctx.closePath();
+      ctx.fill(); ctx.stroke();
+    });
 
-    // Scruffy White Elf Beard
-    ctx.fillStyle = '#f1f5f9';
+    // Head circle
     ctx.beginPath();
-    ctx.moveTo(-s * 0.28, -s * 1.05);
-    ctx.lineTo(s * 0.28, -s * 1.05);
-    ctx.lineTo(0, -s * 0.72);
+    ctx.arc(0, -s * 1.16, s * 0.34, 0, Math.PI * 2);
+    ctx.fill(); ctx.stroke();
+
+    // Scruffy white 1999 elf beard
+    ctx.fillStyle = '#f8fafc';
+    ctx.beginPath();
+    ctx.moveTo(-s * 0.30, -s * 1.05);
+    ctx.quadraticCurveTo(-s * 0.22, -s * 0.78, 0, -s * 0.70);
+    ctx.quadraticCurveTo(s * 0.22, -s * 0.78, s * 0.30, -s * 1.05);
     ctx.closePath();
+    ctx.fill(); ctx.stroke();
+
+    // Rosy overworked nose
+    ctx.fillStyle = '#f87171';
+    ctx.beginPath();
+    ctx.arc(0, -s * 1.12, s * 0.075, 0, Math.PI * 2);
     ctx.fill();
 
-    // Eyes (X-eyes if bruised, wide if screaming, tired eyebags otherwise)
+    // Expressive Eyes (X-eyes & shiner when bruised, wide scream, or tired droopy eyelids)
     if (!pin.standing && pin.bruised) {
       ctx.strokeStyle = '#0f172a';
-      ctx.lineWidth = Math.max(1.2, s * 0.05);
+      ctx.lineWidth = Math.max(1.3, s * 0.055);
       [-0.12, 0.12].forEach(ex => {
         ctx.beginPath();
-        ctx.moveTo(s * (ex - 0.06), -s * 1.24); ctx.lineTo(s * (ex + 0.06), -s * 1.14);
-        ctx.moveTo(s * (ex + 0.06), -s * 1.24); ctx.lineTo(s * (ex - 0.06), -s * 1.14);
+        ctx.moveTo(s * (ex - 0.06), -s * 1.26); ctx.lineTo(s * (ex + 0.06), -s * 1.15);
+        ctx.moveTo(s * (ex + 0.06), -s * 1.26); ctx.lineTo(s * (ex - 0.06), -s * 1.15);
         ctx.stroke();
       });
-      // Purple shiner
+      // Purple shiner & spinning dizzy stars
       ctx.fillStyle = 'rgba(126, 34, 206, 0.55)';
-      ctx.beginPath(); ctx.arc(s * 0.12, -s * 1.18, s * 0.1, 0, Math.PI * 2); ctx.fill();
+      ctx.beginPath(); ctx.arc(s * 0.13, -s * 1.20, s * 0.11, 0, Math.PI * 2); ctx.fill();
+      ctx.fillStyle = '#fde047';
+      for (let st = 0; st < 3; st++) {
+        const ang = tick * 0.14 + st * 2.1 + pin.id;
+        ctx.beginPath();
+        ctx.arc(Math.cos(ang) * s * 0.36, -s * 1.62 + Math.sin(ang) * s * 0.12, s * 0.065, 0, Math.PI * 2);
+        ctx.fill();
+      }
     } else {
-      ctx.fillStyle = '#0f172a';
-      const eyeR = pin.gag === 'scream' ? s * 0.07 : s * 0.048;
+      // Whites + pupils
+      const eyeR = (pin.gag === 'scream' || pin.gag === 'headless') ? s * 0.085 : s * 0.068;
+      ctx.fillStyle = '#ffffff';
       ctx.beginPath();
-      ctx.arc(-s * 0.11, -s * 1.2, eyeR, 0, Math.PI * 2);
-      ctx.arc(s * 0.11, -s * 1.2, eyeR, 0, Math.PI * 2);
+      ctx.arc(-s * 0.12, -s * 1.22, eyeR, 0, Math.PI * 2);
+      ctx.arc(s * 0.12, -s * 1.22, eyeR, 0, Math.PI * 2);
       ctx.fill();
+      ctx.fillStyle = '#0f172a';
+      ctx.beginPath();
+      ctx.arc(-s * 0.12, -s * 1.22, eyeR * 0.55, 0, Math.PI * 2);
+      ctx.arc(s * 0.12, -s * 1.22, eyeR * 0.55, 0, Math.PI * 2);
+      ctx.fill();
+      // Tired/smug eyebrows
+      if (pin.gag !== 'scream' && pin.gag !== 'headless') {
+        ctx.strokeStyle = '#7c2d12';
+        ctx.lineWidth = Math.max(1.2, s * 0.05);
+        ctx.beginPath();
+        ctx.moveTo(-s * 0.20, -s * 1.30); ctx.lineTo(-s * 0.04, -s * 1.26);
+        ctx.moveTo(s * 0.20, -s * 1.30); ctx.lineTo(s * 0.04, -s * 1.26);
+        ctx.stroke();
+      }
     }
 
-    // Barf stream
-    if (pin.gag === 'barf' && pin.standing) {
+    // Screaming mouth or Chunky Barf stream
+    if (pin.gag === 'scream' || pin.gag === 'headless') {
+      ctx.fillStyle = '#450a0a';
+      ctx.beginPath(); ctx.ellipse(0, -s * 1.00, s * 0.10, s * 0.12, 0, 0, Math.PI * 2); ctx.fill();
+    } else if (pin.gag === 'barf' && pin.standing) {
       ctx.fillStyle = '#84cc16';
       ctx.beginPath();
-      ctx.moveTo(-s * 0.08, -s * 1.04);
-      ctx.lineTo(s * 0.08, -s * 1.04);
-      ctx.lineTo(s * 0.22, -s * 0.25);
-      ctx.lineTo(-s * 0.22, -s * 0.25);
+      ctx.moveTo(-s * 0.09, -s * 1.04);
+      ctx.lineTo(s * 0.09, -s * 1.04);
+      ctx.lineTo(s * 0.26, -s * 0.22);
+      ctx.lineTo(-s * 0.26, -s * 0.22);
       ctx.closePath();
+      ctx.fill();
+      ctx.fillStyle = '#3f6212';
+      ctx.beginPath();
+      ctx.arc(-s * 0.06, -s * 0.55, s * 0.05, 0, Math.PI * 2);
+      ctx.arc(s * 0.08, -s * 0.38, s * 0.06, 0, Math.PI * 2);
       ctx.fill();
     }
 
-    // Slouchy Red Elf Hat
+    // Crooked Santa Hat with Fur Trim & Pom-Pom
     ctx.save();
-    ctx.translate(0, -s * 1.38);
+    ctx.translate(0, -s * 1.39);
     ctx.rotate(pin.hatTilt);
     ctx.fillStyle = '#dc2626';
+    ctx.strokeStyle = '#0f172a';
+    ctx.lineWidth = ink;
     ctx.beginPath();
-    ctx.moveTo(-s * 0.34, 0);
-    ctx.lineTo(s * 0.34, 0);
-    ctx.lineTo(s * 0.12, -s * 0.52);
+    ctx.moveTo(-s * 0.35, 0);
+    ctx.lineTo(s * 0.35, 0);
+    ctx.quadraticCurveTo(s * 0.22, -s * 0.32, s * 0.14, -s * 0.54);
     ctx.closePath();
-    ctx.fill();
+    ctx.fill(); ctx.stroke();
     ctx.fillStyle = '#ffffff';
-    ctx.fillRect(-s * 0.36, -s * 0.06, s * 0.72, s * 0.12);
-    ctx.beginPath(); ctx.arc(s * 0.12, -s * 0.54, s * 0.1, 0, Math.PI * 2); ctx.fill();
+    ctx.beginPath(); ctx.roundRect(-s * 0.38, -s * 0.08, s * 0.76, s * 0.14, s * 0.06); ctx.fill(); ctx.stroke();
+    ctx.beginPath(); ctx.arc(s * 0.14, -s * 0.56, s * 0.11, 0, Math.PI * 2); ctx.fill(); ctx.stroke();
     ctx.restore();
 
-    ctx.restore(); // End head
+    ctx.restore();
     ctx.restore();
   }
 
   function drawPinsetterAndClaws(vp, mode) {
-    // 10 Overhead Mechanical Pinsetter Claws
     const dropOffset = pinsetter.active ? pinsetter.clawDrop : 0;
     const liftOffset = pinsetter.active ? pinsetter.liftY : 0;
 
@@ -2624,36 +3280,49 @@
       const headY = 1.7 + (1 - dropOffset) * 1.45 + liftOffset;
       const topP = projectToVP(p.x, 3.4, p.z, vp, mode);
       const clawP = projectToVP(p.x, headY, p.z, vp, mode);
-      const cs = clawP.s * 0.22;
+      const cs = clawP.s * 0.23;
 
-      ctx.strokeStyle = '#94a3b8';
-      ctx.lineWidth = mode === 'pin' ? 3 : 1.5;
+      // Hydraulic steel rod with highlight
+      ctx.strokeStyle = '#475569';
+      ctx.lineWidth = mode === 'pin' ? 4.5 : 2;
       ctx.beginPath();
       ctx.moveTo(topP.x, Math.max(vp.y, topP.y));
       ctx.lineTo(clawP.x, clawP.y);
       ctx.stroke();
+      ctx.strokeStyle = '#cbd5e1';
+      ctx.lineWidth = mode === 'pin' ? 1.5 : 0.8;
+      ctx.beginPath();
+      ctx.moveTo(topP.x - 1, Math.max(vp.y, topP.y));
+      ctx.lineTo(clawP.x - 1, clawP.y);
+      ctx.stroke();
 
-      // Metal Claw Head
+      // Riveted mechanical pincer cage
       ctx.fillStyle = '#64748b';
-      ctx.strokeStyle = '#1e293b';
-      ctx.lineWidth = 1.5;
-      ctx.fillRect(clawP.x - cs * 0.85, clawP.y - cs * 0.35, cs * 1.7, cs * 0.7);
-      ctx.strokeRect(clawP.x - cs * 0.85, clawP.y - cs * 0.35, cs * 1.7, cs * 0.7);
+      ctx.strokeStyle = '#0f172a';
+      ctx.lineWidth = 1.6;
+      ctx.beginPath();
+      ctx.roundRect(clawP.x - cs * 0.88, clawP.y - cs * 0.38, cs * 1.76, cs * 0.74, 4);
+      ctx.fill(); ctx.stroke();
+      // Pincer jaws
+      const jawSpread = (pinsetter.active && pinsetter.clawDrop > 0.85) ? cs * 0.45 : cs * 0.72;
+      ctx.fillStyle = '#334155';
+      ctx.fillRect(clawP.x - jawSpread, clawP.y + cs * 0.28, cs * 0.24, cs * 0.36);
+      ctx.fillRect(clawP.x + jawSpread - cs * 0.24, clawP.y + cs * 0.28, cs * 0.24, cs * 0.36);
     }
 
-    // 3D ELF-O-MATIC Sweeper Bar
+    // Candy-Cane Beveled ELF-O-MATIC Sweeper Bar
     if (pinsetter.active && pinsetter.sweepDrop > 0.02) {
       const sy = (1 - pinsetter.sweepDrop) * 2.2;
-      const sL1 = projectToVP(-LANE.halfW - 0.1, sy, pinsetter.sweepZ, vp, mode);
-      const sR1 = projectToVP(LANE.halfW + 0.1, sy, pinsetter.sweepZ, vp, mode);
-      const sR2 = projectToVP(LANE.halfW + 0.1, sy + 0.65, pinsetter.sweepZ, vp, mode);
-      const sL2 = projectToVP(-LANE.halfW - 0.1, sy + 0.65, pinsetter.sweepZ, vp, mode);
+      const sL1 = projectToVP(-LANE.halfW - 0.12, sy, pinsetter.sweepZ, vp, mode);
+      const sR1 = projectToVP(LANE.halfW + 0.12, sy, pinsetter.sweepZ, vp, mode);
+      const sR2 = projectToVP(LANE.halfW + 0.12, sy + 0.68, pinsetter.sweepZ, vp, mode);
+      const sL2 = projectToVP(-LANE.halfW - 0.12, sy + 0.68, pinsetter.sweepZ, vp, mode);
       drawQuad3D(sL1, sR1, sR2, sL2, '#b91c1c', '#fde047');
       if (mode === 'pin') {
         ctx.fillStyle = '#fef08a';
         ctx.font = '900 11px Trebuchet MS';
         ctx.textAlign = 'center';
-        ctx.fillText('ELF-O-MATIC SWEEPER', (sL1.x + sR1.x) * 0.5, (sL1.y + sL2.y) * 0.5 + 4);
+        ctx.fillText('★ ELF-O-MATIC SWEEPER ★', (sL1.x + sR1.x) * 0.5, (sL1.y + sL2.y) * 0.5 + 4);
       }
     }
   }
@@ -2662,22 +3331,47 @@
     const b = ComedyDirector.bearEvent;
     if (!b) return;
     const bp = projectToVP(b.x, 0, b.z, vp, mode);
-    const s = bp.s * 0.55;
+    const s = bp.s * 0.56;
+    const stride = Math.sin(b.timer * 0.24) * s * 0.16;
+
     ctx.save();
     ctx.translate(bp.x, bp.y);
-    ctx.fillStyle = '#f8fafc';
-    ctx.strokeStyle = '#64748b';
+    // Shadow
+    ctx.fillStyle = 'rgba(15, 23, 42, 0.28)';
+    ctx.beginPath(); ctx.ellipse(0, 0, s * 0.85, s * 0.22, 0, 0, Math.PI * 2); ctx.fill();
+
+    // Running paws
+    ctx.fillStyle = '#e2e8f0';
+    ctx.strokeStyle = '#334155';
     ctx.lineWidth = 2;
-    ctx.beginPath(); ctx.ellipse(0, -s * 0.55, s * 0.75, s * 0.45, 0, 0, Math.PI * 2); ctx.fill(); ctx.stroke();
-    ctx.beginPath(); ctx.arc(s * 0.65, -s * 0.78, s * 0.34, 0, Math.PI * 2); ctx.fill(); ctx.stroke();
+    ctx.beginPath(); ctx.ellipse(-s * 0.42 + stride, -s * 0.14, s * 0.20, s * 0.14, 0, 0, Math.PI * 2); ctx.fill(); ctx.stroke();
+    ctx.beginPath(); ctx.ellipse(s * 0.38 - stride, -s * 0.14, s * 0.20, s * 0.14, 0, 0, Math.PI * 2); ctx.fill(); ctx.stroke();
+
+    // Shaggy Polar Bear torso & head
+    ctx.fillStyle = '#f8fafc';
+    ctx.beginPath(); ctx.ellipse(0, -s * 0.56, s * 0.78, s * 0.46, 0, 0, Math.PI * 2); ctx.fill(); ctx.stroke();
+    ctx.beginPath(); ctx.arc(s * 0.66, -s * 0.78, s * 0.35, 0, Math.PI * 2); ctx.fill(); ctx.stroke();
+    // Rounded bear ears
+    ctx.beginPath(); ctx.arc(s * 0.50, -s * 1.08, s * 0.11, 0, Math.PI * 2); ctx.fill(); ctx.stroke();
+    ctx.beginPath(); ctx.arc(s * 0.78, -s * 1.06, s * 0.11, 0, Math.PI * 2); ctx.fill(); ctx.stroke();
+    // Snout, nose & fierce eye
     ctx.fillStyle = '#0f172a';
-    ctx.beginPath(); ctx.arc(s * 0.92, -s * 0.76, s * 0.08, 0, Math.PI * 2); ctx.fill();
+    ctx.beginPath(); ctx.arc(s * 0.96, -s * 0.76, s * 0.085, 0, Math.PI * 2); ctx.fill();
+    ctx.beginPath(); ctx.arc(s * 0.74, -s * 0.86, s * 0.05, 0, Math.PI * 2); ctx.fill();
+
+    // Flailing elf dangling in the bear's jaws
     if (b.grabbed) {
-      // Elf dangling in polar bear's jaws!
+      const flail = Math.sin(b.timer * 0.45) * 0.25;
+      ctx.save();
+      ctx.translate(s * 0.92, -s * 0.62);
+      ctx.rotate(flail);
       ctx.fillStyle = '#15803d';
-      ctx.fillRect(s * 0.78, -s * 0.62, s * 0.25, s * 0.42);
+      ctx.strokeStyle = '#0f172a';
+      ctx.fillRect(-s * 0.12, 0, s * 0.24, s * 0.42);
+      ctx.strokeRect(-s * 0.12, 0, s * 0.24, s * 0.42);
       ctx.fillStyle = '#dc2626';
-      ctx.beginPath(); ctx.arc(s * 0.9, -s * 0.2, s * 0.12, 0, Math.PI * 2); ctx.fill();
+      ctx.beginPath(); ctx.arc(0, s * 0.46, s * 0.13, 0, Math.PI * 2); ctx.fill(); ctx.stroke();
+      ctx.restore();
     }
     ctx.restore();
   }
@@ -2686,7 +3380,7 @@
     if (!ball.active) return;
     if (mode === 'pin' && ball.z < 14.2) return;
 
-    // Trail
+    // Fiery (strike streak) or icy trail
     for (let i = 0; i < ball.trail.length; i++) {
       const tr = ball.trail[i];
       if (mode === 'pin' && tr.z < 14.2) continue;
@@ -2699,23 +3393,30 @@
     }
 
     const bp = projectToVP(ball.x, ball.y, ball.z, vp, mode);
-    // Clamped independent ball radius so it never balloons on far lane or pin cam
     const r = mode === 'pin'
       ? Math.max(10, Math.min(28, bp.s * 0.23))
       : Math.max(6, Math.min(24, bp.s * 0.21));
 
     ctx.save();
     ctx.translate(bp.x, bp.y);
-    const bg = ctx.createRadialGradient(-r * 0.3, -r * 0.3, r * 0.1, 0, 0, r);
-    bg.addColorStop(0, '#ef4444');
-    bg.addColorStop(0.55, '#991b1b');
-    bg.addColorStop(1, '#450a0a');
+    // Ice reflection underneath ball
+    ctx.fillStyle = 'rgba(127, 29, 29, 0.26)';
+    ctx.beginPath(); ctx.ellipse(0, r * 0.85, r * 0.9, r * 0.28, 0, 0, Math.PI * 2); ctx.fill();
+
+    // Glossy crimson ball body
+    const bg = ctx.createRadialGradient(-r * 0.32, -r * 0.34, r * 0.08, 0, 0, r);
+    bg.addColorStop(0, '#fca5a5');
+    bg.addColorStop(0.22, '#ef4444');
+    bg.addColorStop(0.65, '#991b1b');
+    bg.addColorStop(1, '#3b0707');
     ctx.fillStyle = bg;
+    ctx.strokeStyle = '#450a0a';
+    ctx.lineWidth = 1.5;
     ctx.beginPath();
     ctx.arc(0, 0, r, 0, Math.PI * 2);
-    ctx.fill();
+    ctx.fill(); ctx.stroke();
 
-    // Spinning finger holes
+    // Rotating finger holes
     ctx.rotate(ball.rot);
     ctx.fillStyle = '#0f172a';
     ctx.beginPath();
@@ -2728,76 +3429,118 @@
 
   function drawSanta(vp) {
     const sp = projectToVP(santaX, 0, 0.25, vp, 'alley');
-    const sc = Math.max(48, Math.min(82, vp.w * 0.15));
+    const sc = Math.max(50, Math.min(84, vp.w * 0.155));
     const sy = vp.y + vp.h - (isPortrait ? 86 : 68);
 
     ctx.save();
     ctx.translate(sp.x, sy);
 
-    // Classic Foreground Upper-Torso Santa
-    ctx.fillStyle = '#dc2626';
-    ctx.beginPath();
-    ctx.ellipse(0, sc * 0.35, sc * 0.68, sc * 0.62, 0, Math.PI, Math.PI * 2);
-    ctx.fill();
-    ctx.strokeStyle = '#7f1d1d';
+    // Velvet red shaded Santa coat torso
+    const coatG = ctx.createRadialGradient(-sc * 0.18, -sc * 0.1, sc * 0.1, 0, sc * 0.2, sc * 0.85);
+    coatG.addColorStop(0, '#ef4444');
+    coatG.addColorStop(0.65, '#dc2626');
+    coatG.addColorStop(1, '#7f1d1d');
+    ctx.fillStyle = coatG;
+    ctx.strokeStyle = '#450a0a';
     ctx.lineWidth = 2.5;
-    ctx.stroke();
+    ctx.beginPath();
+    ctx.ellipse(0, sc * 0.36, sc * 0.72, sc * 0.64, 0, Math.PI, Math.PI * 2);
+    ctx.fill(); ctx.stroke();
 
-    // White Fur Lapel
+    // Plush white fur center trim & collar
     ctx.fillStyle = '#f8fafc';
-    ctx.fillRect(-sc * 0.14, -sc * 0.25, sc * 0.28, sc * 0.58);
+    ctx.strokeStyle = '#cbd5e1';
+    ctx.lineWidth = 1.5;
+    ctx.beginPath();
+    ctx.roundRect(-sc * 0.14, -sc * 0.26, sc * 0.28, sc * 0.62, sc * 0.08);
+    ctx.fill(); ctx.stroke();
 
-    // Head + Rosy Nose + Glasses
+    // Classic "Santa" stitched lapel badge
+    ctx.fillStyle = '#fef08a';
+    ctx.font = `italic 900 ${Math.max(9, Math.floor(sc * 0.16))}px Georgia, serif`;
+    ctx.textAlign = 'center';
+    ctx.fillText('Santa', -sc * 0.36, sc * 0.08);
+
+    // Shaded Santa head, rosy cheeks, fluffy mustache & layered beard
     ctx.fillStyle = '#fed7aa';
-    ctx.beginPath(); ctx.arc(0, -sc * 0.45, sc * 0.32, 0, Math.PI * 2); ctx.fill();
-    // Fluffy Beard
-    ctx.fillStyle = '#ffffff';
-    ctx.beginPath();
-    ctx.arc(0, -sc * 0.26, sc * 0.34, 0, Math.PI);
-    ctx.fill();
-    // Rosy Nose
-    ctx.fillStyle = '#f87171';
-    ctx.beginPath(); ctx.arc(0, -sc * 0.43, sc * 0.08, 0, Math.PI * 2); ctx.fill();
-    // Gold Glasses
-    ctx.strokeStyle = '#facc15';
+    ctx.strokeStyle = '#7c2d12';
     ctx.lineWidth = 2;
-    ctx.strokeRect(-sc * 0.2, -sc * 0.56, sc * 0.16, sc * 0.11);
-    ctx.strokeRect(sc * 0.04, -sc * 0.56, sc * 0.16, sc * 0.11);
+    ctx.beginPath(); ctx.arc(0, -sc * 0.46, sc * 0.33, 0, Math.PI * 2); ctx.fill(); ctx.stroke();
 
-    // Santa Hat
-    ctx.fillStyle = '#dc2626';
-    ctx.beginPath();
-    ctx.moveTo(-sc * 0.34, -sc * 0.66);
-    ctx.lineTo(sc * 0.34, -sc * 0.66);
-    ctx.lineTo(sc * 0.18, -sc * 1.12);
-    ctx.closePath();
-    ctx.fill();
+    // Fluffy layered beard
     ctx.fillStyle = '#ffffff';
-    ctx.fillRect(-sc * 0.36, -sc * 0.72, sc * 0.72, sc * 0.13);
-    ctx.beginPath(); ctx.arc(sc * 0.2, -sc * 1.12, sc * 0.11, 0, Math.PI * 2); ctx.fill();
+    ctx.strokeStyle = '#cbd5e1';
+    ctx.beginPath();
+    ctx.moveTo(-sc * 0.35, -sc * 0.36);
+    ctx.quadraticCurveTo(-sc * 0.36, sc * 0.02, 0, sc * 0.08);
+    ctx.quadraticCurveTo(sc * 0.36, sc * 0.02, sc * 0.35, -sc * 0.36);
+    ctx.closePath();
+    ctx.fill(); ctx.stroke();
 
-    // Animated Bowling Arm + Ball in Hand (before release)
+    // Mustache puffs
+    ctx.beginPath();
+    ctx.ellipse(-sc * 0.13, -sc * 0.35, sc * 0.15, sc * 0.08, -0.15, 0, Math.PI * 2);
+    ctx.ellipse(sc * 0.13, -sc * 0.35, sc * 0.15, sc * 0.08, 0.15, 0, Math.PI * 2);
+    ctx.fill(); ctx.stroke();
+
+    // Rosy bulb nose & round gold spectacles with glint
+    ctx.fillStyle = '#f87171';
+    ctx.strokeStyle = '#991b1b';
+    ctx.lineWidth = 1.2;
+    ctx.beginPath(); ctx.arc(0, -sc * 0.43, sc * 0.09, 0, Math.PI * 2); ctx.fill(); ctx.stroke();
+
+    ctx.fillStyle = 'rgba(224, 242, 254, 0.55)';
+    ctx.strokeStyle = '#eab308';
+    ctx.lineWidth = 2;
+    [-0.13, 0.13].forEach(gx => {
+      ctx.beginPath(); ctx.arc(sc * gx, -sc * 0.54, sc * 0.09, 0, Math.PI * 2); ctx.fill(); ctx.stroke();
+    });
+    ctx.beginPath(); ctx.moveTo(-sc * 0.04, -sc * 0.54); ctx.lineTo(sc * 0.04, -sc * 0.54); ctx.stroke();
+
+    // Plush drooping Santa Hat
+    ctx.fillStyle = '#dc2626';
+    ctx.strokeStyle = '#450a0a';
+    ctx.lineWidth = 2;
+    ctx.beginPath();
+    ctx.moveTo(-sc * 0.36, -sc * 0.67);
+    ctx.lineTo(sc * 0.36, -sc * 0.67);
+    ctx.quadraticCurveTo(sc * 0.28, -sc * 1.05, sc * 0.42, -sc * 1.12);
+    ctx.quadraticCurveTo(0, -sc * 1.16, -sc * 0.36, -sc * 0.67);
+    ctx.closePath();
+    ctx.fill(); ctx.stroke();
+    ctx.fillStyle = '#ffffff';
+    ctx.beginPath(); ctx.roundRect(-sc * 0.38, -sc * 0.74, sc * 0.76, sc * 0.15, sc * 0.07); ctx.fill(); ctx.stroke();
+    ctx.beginPath(); ctx.arc(sc * 0.44, -sc * 1.10, sc * 0.11, 0, Math.PI * 2); ctx.fill(); ctx.stroke();
+
+    // Swinging throwing arm with fur cuff & bowling ball
     const swing = gameState === STATE.POWER
-      ? -powerVal * 0.45
-      : (gameState === STATE.THROWING ? (throwAnim / 24) * 0.85 - 0.35 : 0);
+      ? -powerVal * 0.48
+      : (gameState === STATE.THROWING ? (throwAnim / 24) * 0.92 - 0.38 : 0);
     ctx.save();
-    ctx.translate(sc * 0.54, -sc * 0.12);
+    ctx.translate(sc * 0.56, -sc * 0.12);
     ctx.rotate(swing);
     ctx.fillStyle = '#b91c1c';
-    ctx.fillRect(-sc * 0.1, 0, sc * 0.2, sc * 0.38);
+    ctx.strokeStyle = '#450a0a';
+    ctx.lineWidth = 2;
+    ctx.beginPath(); ctx.roundRect(-sc * 0.11, 0, sc * 0.22, sc * 0.36, sc * 0.08); ctx.fill(); ctx.stroke();
+    ctx.fillStyle = '#ffffff';
+    ctx.fillRect(-sc * 0.12, sc * 0.30, sc * 0.24, sc * 0.09);
     if (!ball.active && gameState <= STATE.THROWING) {
-      ctx.fillStyle = '#7f1d1d';
+      const bGrad = ctx.createRadialGradient(-sc * 0.06, sc * 0.38, sc * 0.03, 0, sc * 0.44, sc * 0.21);
+      bGrad.addColorStop(0, '#ef4444');
+      bGrad.addColorStop(1, '#450a0a');
+      ctx.fillStyle = bGrad;
       ctx.beginPath();
-      ctx.arc(0, sc * 0.42, sc * 0.20, 0, Math.PI * 2);
-      ctx.fill();
+      ctx.arc(0, sc * 0.45, sc * 0.21, 0, Math.PI * 2);
+      ctx.fill(); ctx.stroke();
     }
     ctx.restore();
 
-    // Live Spin / Hook Gauge during AIM & POWER
+    // Live Spin / Hook Gauge
     if (gameState === STATE.AIM || gameState === STATE.POWER) {
-      const gw = 96, gh = 14;
+      const gw = 98, gh = 14;
       const gx = -gw / 2, gy = -sc * 1.44;
-      ctx.fillStyle = 'rgba(15, 23, 42, 0.86)';
+      ctx.fillStyle = 'rgba(15, 23, 42, 0.88)';
       ctx.fillRect(gx, gy, gw, gh);
       ctx.strokeStyle = '#38bdf8';
       ctx.lineWidth = 1.5;
@@ -2817,11 +3560,11 @@
       ctx.fillText('↶ SPIN / HOOK ↷', 0, gy - 4);
     }
 
-    // Power Meter Bar beside Santa during POWER state
+    // Power Meter Bar
     if (gameState === STATE.POWER) {
       const pw = 16, ph = 86;
-      const px = sc * 0.78, py = -sc * 0.95;
-      ctx.fillStyle = 'rgba(15, 23, 42, 0.86)';
+      const px = sc * 0.80, py = -sc * 0.95;
+      ctx.fillStyle = 'rgba(15, 23, 42, 0.88)';
       ctx.fillRect(px, py, pw, ph);
       const fillH = powerVal * ph;
       const pg = ctx.createLinearGradient(px, py + ph, px, py);
@@ -2846,7 +3589,6 @@
     const by = 8;
 
     ctx.save();
-    // Wooden Plank
     const wg = ctx.createLinearGradient(bx, by, bx, by + bh);
     wg.addColorStop(0, '#92400e');
     wg.addColorStop(1, '#451a03');
@@ -2858,7 +3600,6 @@
     ctx.fill();
     ctx.stroke();
 
-    // Twinkling Christmas Lights along top edge
     const cols = ['#ef4444', '#22c55e', '#38bdf8', '#facc15'];
     for (let i = 0; i < 10; i++) {
       const lx = bx + 14 + (i * (bw - 28)) / 9;
@@ -2868,7 +3609,6 @@
       ctx.fill();
     }
 
-    // 10 USBC Frame Cells
     const cellW = (bw - 12) / 10;
     for (let f = 0; f < 10; f++) {
       const cx = bx + 6 + f * cellW;
@@ -2880,13 +3620,11 @@
       ctx.lineWidth = 1;
       ctx.strokeRect(cx + 1, cy, cellW - 2, ch);
 
-      // Frame number
       ctx.fillStyle = '#0f172a';
       ctx.font = '900 8px Trebuchet MS';
       ctx.textAlign = 'left';
       ctx.fillText(String(f + 1), cx + 3, cy + 8);
 
-      // Roll boxes
       const rec = frames[f];
       ctx.font = '900 10px Trebuchet MS';
       ctx.textAlign = 'center';
@@ -2899,7 +3637,6 @@
         ctx.fillText(rec.boxes[2], cx + cellW * 0.82, cy + 19);
       }
 
-      // Cumulative Total
       if (rec.total !== null) {
         ctx.fillStyle = '#991b1b';
         ctx.font = '900 11px Trebuchet MS';
@@ -2920,7 +3657,6 @@
     ctx.fillRect(bx, by, size, size);
     ctx.strokeRect(bx, by, size, size);
 
-    // Draw 10-pin triangle (back row on top, head pin at bottom)
     let idx = 0;
     for (let r = 0; r < 4; r++) {
       for (let c = 0; c <= r; c++) {
@@ -3009,7 +3745,6 @@
     drawSkyAndMountains(vp, mode === 'pin');
     drawAlleyLane(vp, mode);
 
-    // Draw Pins Back-to-Front
     const sorted = pins.slice().sort((a, b) => b.z - a.z);
     for (const p of sorted) drawElf(p, vp, mode);
 
@@ -3024,7 +3759,6 @@
       drawSpeechBubbleInPinVP();
     }
 
-    // Gentle Snowfall
     ctx.fillStyle = 'rgba(255, 255, 255, 0.72)';
     for (const s of snowFlakes) {
       ctx.beginPath();
@@ -3040,7 +3774,6 @@
     renderViewport(vpAlley, 'alley');
     renderViewport(vpPin, 'pin');
 
-    // Crisp Split Divider
     ctx.strokeStyle = '#0f172a';
     ctx.lineWidth = 4;
     ctx.beginPath();
@@ -3051,13 +3784,12 @@
     }
     ctx.stroke();
 
-    // Diegetic Overlays
     drawWoodenScoreboard();
     drawTenPinBox();
   }
 
   // =========================================================================
-  // 13. INPUT HANDLERS (SPLASH, MENU, MIXER, TOUCH, DRAG & KEYBOARD)
+  // 13. INPUT HANDLERS (SPLASH, SANDBOX, HELP, STATS, MIXER, TOUCH & KEYS)
   // =========================================================================
   const splashOverlay = document.getElementById('splashOverlay');
   const menuDrawer = document.getElementById('menuDrawer');
@@ -3077,17 +3809,66 @@
     });
   }
 
-  document.getElementById('btnSplashPlay').addEventListener('click', () => {
+  function startMode(mode) {
     AudioSys.init();
+    const switchingMode = (gameMode !== mode);
+    gameMode = mode;
     gameSettings.splashOpen = false;
     splashOverlay.classList.add('hidden');
-  });
+    if (switchingMode || gameState === STATE.GAMEOVER) {
+      resetMatch();
+    } else {
+      updateControlsUI();
+    }
+  }
+
+  document.getElementById('btnSplashPlay').addEventListener('click', () => startMode('classic'));
+  document.getElementById('btnSplashSandbox').addEventListener('click', () => startMode('sandbox'));
+
   document.getElementById('btnMainMenu').addEventListener('click', () => {
     menuDrawer.classList.remove('open');
     gameSettings.splashOpen = true;
     syncOptionUI();
+    syncSandboxBar();
     splashOverlay.classList.remove('hidden');
   });
+  document.getElementById('btnHelp').addEventListener('click', () => {
+    menuDrawer.classList.remove('open');
+    document.getElementById('helpModal').classList.add('open');
+  });
+  document.getElementById('btnSplashHelp').addEventListener('click', () => {
+    document.getElementById('helpModal').classList.add('open');
+  });
+  document.getElementById('closeHelpBtn').addEventListener('click', () => {
+    document.getElementById('helpModal').classList.remove('open');
+  });
+
+  // Sandbox Gag Quick-Trigger Buttons (#6)
+  document.querySelectorAll('#sandboxBar .sb-btn').forEach(btn => {
+    btn.addEventListener('click', () => {
+      AudioSys.init();
+      const g = btn.dataset.gag;
+      const standing = pins.filter(p => p.standing && !p.cleared && !p.snatched);
+      if (g === 'bear') {
+        ComedyDirector.triggerBearSnatch();
+      } else if (g === 'reindeer' || g === 'frog') {
+        ComedyDirector.spawnLaneEvent(g);
+      } else if (g === 'moon' && standing.length) {
+        standing.forEach(p => { p.gag = 'moon'; p.gagTimer = 260; p.facingSanta = false; });
+        AudioSys.playMoon();
+        triggerTaunt("Hey, Santa... Who's your daddy?", standing[0].id, true);
+      } else if (g === 'fart' && standing.length) {
+        standing[0].gag = 'fart'; standing[0].gagTimer = 240;
+        standing.slice(1, 3).forEach(p => { p.gag = 'barf'; p.gagTimer = 240; });
+        AudioSys.playFart();
+        triggerTaunt('Hey, Elliott farted!!', standing[0].id, true);
+      } else if (g === 'rack') {
+        createFreshPins();
+        prepNextTurn();
+      }
+    });
+  });
+
   document.getElementById('optMusicBtn').addEventListener('click', () => {
     AudioSys.init();
     AudioSys.musicOn = !AudioSys.musicOn;
@@ -3126,7 +3907,6 @@
     document.getElementById('wavModal').classList.add('open');
   });
 
-  // Floating Menu Drawer
   document.getElementById('menuBtn').addEventListener('click', () => {
     menuDrawer.classList.toggle('open');
   });
@@ -3160,7 +3940,6 @@
     resetMatch();
   });
 
-  // Modals & Mixer
   document.getElementById('closeLbBtn').addEventListener('click', () => {
     document.getElementById('lbModal').classList.remove('open');
   });
@@ -3172,6 +3951,27 @@
       renderLeaderboard(null);
     }
   });
+  document.getElementById('btnCopySummary').addEventListener('click', async () => {
+    const btn = document.getElementById('btnCopySummary');
+    const score = pendingScoreSave !== null ? pendingScoreSave : getTotalScore();
+    const summary = buildShareText(score);
+    try {
+      if (navigator.clipboard && navigator.clipboard.writeText) {
+        await navigator.clipboard.writeText(summary);
+      } else {
+        const ta = document.createElement('textarea');
+        ta.value = summary;
+        document.body.appendChild(ta);
+        ta.select();
+        document.execCommand('copy');
+        document.body.removeChild(ta);
+      }
+      btn.textContent = '✅ Copied to Clipboard!';
+    } catch (e) {
+      btn.textContent = '📋 Copy Failed (Check Permissions)';
+    }
+  });
+
   document.getElementById('closeWavBtn').addEventListener('click', () => {
     document.getElementById('wavModal').classList.remove('open');
   });
@@ -3207,7 +4007,6 @@
     renderWavStudio();
   });
 
-  // Primary Action & Hold-to-Slide Nudge Buttons
   document.getElementById('actionBtn').addEventListener('click', handlePrimaryAction);
 
   function bindHold(btnId, dir) {
@@ -3233,7 +4032,6 @@
   bindHold('btnLeft', -1);
   bindHold('btnRight', 1);
 
-  // Direct Drag on Alley Canvas: Move Santa in POSITION, or Dial Spin in AIM / POWER
   let draggingLane = false;
   function applyAlleyDrag(clientX) {
     const rect = canvas.getBoundingClientRect();
@@ -3265,7 +4063,6 @@
   });
   window.addEventListener('pointerup', () => { draggingLane = false; holdDir = 0; });
 
-  // Keyboard Controls (PC)
   window.addEventListener('keydown', (e) => {
     if (gameSettings.splashOpen) return;
     if (document.activeElement && document.activeElement.tagName === 'INPUT') return;
@@ -3303,6 +4100,7 @@
   function initGame() {
     resizeCanvas();
     syncOptionUI();
+    resetMatchStats();
     createFreshPins();
     prepNextTurn();
     requestAnimationFrame(gameLoop);
