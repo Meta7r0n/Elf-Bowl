@@ -25,18 +25,34 @@
     { coat:'#56633f', light:'#858451', dark:'#343f2c', scarf:'#975345', cap:'#6e4942', trim:'#a99b6e', patch:'#826347' }
   ];
   const CREW = [
-    { kit:0, skin:'#cfab82', skinShade:'#a37a5f', hair:'#4b3d32', headW:.193, jaw:.139, lean:-.015, ears:.114, nose:.081, noseDir:-1, eyeSkew:.009, gaze:-.009, mood:'glower', beard:1, hat:0, flip:1, bell:1 },
-    { kit:1, skin:'#d7b18a', skinShade:'#ab7c60', hair:'#664837', headW:.177, jaw:.102, lean:.020, ears:.132, nose:.113, noseDir:1, eyeSkew:-.011, gaze:.016, mood:'sneer', beard:0, hat:1, flip:-1, bell:0 },
-    { kit:2, skin:'#b99370', skinShade:'#8e6b56', hair:'#413d37', headW:.208, jaw:.160, lean:-.008, ears:.091, nose:.065, noseDir:-1, eyeSkew:.003, gaze:-.006, mood:'weary', beard:1, hat:2, flip:1, bell:0 },
-    { kit:3, skin:'#d4aa81', skinShade:'#a67959', hair:'#514539', headW:.173, jaw:.100, lean:-.026, ears:.138, nose:.106, noseDir:-1, eyeSkew:.012, gaze:.008, mood:'scowl', beard:2, hat:3, flip:-1, bell:1 },
-    { kit:4, skin:'#d1a078', skinShade:'#a5735b', hair:'#695346', headW:.191, jaw:.124, lean:.016, ears:.115, nose:.086, noseDir:1, eyeSkew:-.006, gaze:.018, mood:'smirk', beard:0, hat:0, flip:-1, bell:0 },
-    { kit:0, skin:'#b68f6b', skinShade:'#85634f', hair:'#766b57', headW:.205, jaw:.154, lean:.009, ears:.102, nose:.071, noseDir:1, eyeSkew:.008, gaze:-.016, mood:'squint', beard:2, hat:2, flip:-1, bell:1 },
-    { kit:3, skin:'#e0bb8b', skinShade:'#b28760', hair:'#76553b', headW:.182, jaw:.111, lean:-.018, ears:.124, nose:.101, noseDir:1, eyeSkew:-.012, gaze:.013, mood:'side-eye', beard:0, hat:1, flip:1, bell:0 },
-    { kit:2, skin:'#c29875', skinShade:'#926951', hair:'#5e5046', headW:.195, jaw:.127, lean:.022, ears:.113, nose:.080, noseDir:-1, eyeSkew:.011, gaze:-.015, mood:'weary', beard:1, hat:3, flip:1, bell:0 },
-    { kit:4, skin:'#dcb287', skinShade:'#ad7a5f', hair:'#4e3b31', headW:.174, jaw:.096, lean:-.023, ears:.135, nose:.119, noseDir:-1, eyeSkew:-.009, gaze:.012, mood:'smirk', beard:2, hat:2, flip:1, bell:1 },
-    { kit:1, skin:'#bb9271', skinShade:'#8c6655', hair:'#44392e', headW:.202, jaw:.145, lean:.008, ears:.100, nose:.073, noseDir:1, eyeSkew:.006, gaze:-.010, mood:'scowl', beard:1, hat:0, flip:-1, bell:0 }
+    { kit:0, skin:'#cfab82', skinShade:'#a37a5f', hair:'#4b3d32', headW:.193, jaw:.139, lean:-.015, ears:.114, nose:.081, noseDir:-1, eyeSkew:.009, gaze:-.009, mood:'wry', beard:1, hat:0, flip:1, bell:1 },
+    { kit:1, skin:'#d7b18a', skinShade:'#ab7c60', hair:'#664837', headW:.177, jaw:.102, lean:.020, ears:.132, nose:.113, noseDir:1, eyeSkew:-.011, gaze:.016, mood:'snicker', beard:0, hat:1, flip:-1, bell:0 },
+    { kit:2, skin:'#b99370', skinShade:'#8e6b56', hair:'#413d37', headW:.208, jaw:.160, lean:-.008, ears:.091, nose:.065, noseDir:-1, eyeSkew:.003, gaze:-.006, mood:'dazed', beard:1, hat:2, flip:1, bell:0 },
+    { kit:3, skin:'#d4aa81', skinShade:'#a67959', hair:'#514539', headW:.173, jaw:.100, lean:-.026, ears:.138, nose:.106, noseDir:-1, eyeSkew:.012, gaze:.008, mood:'cackle', beard:2, hat:3, flip:-1, bell:1 },
+    { kit:4, skin:'#d1a078', skinShade:'#a5735b', hair:'#695346', headW:.191, jaw:.124, lean:.016, ears:.115, nose:.086, noseDir:1, eyeSkew:-.006, gaze:.018, mood:'wink', beard:0, hat:0, flip:-1, bell:0 },
+    { kit:0, skin:'#b68f6b', skinShade:'#85634f', hair:'#766b57', headW:.205, jaw:.154, lean:.009, ears:.102, nose:.071, noseDir:1, eyeSkew:.008, gaze:-.016, mood:'sleepy', beard:2, hat:2, flip:-1, bell:1 },
+    { kit:3, skin:'#e0bb8b', skinShade:'#b28760', hair:'#76553b', headW:.182, jaw:.111, lean:-.018, ears:.124, nose:.101, noseDir:1, eyeSkew:-.012, gaze:.013, mood:'widegrin', beard:0, hat:1, flip:1, bell:0 },
+    { kit:2, skin:'#c29875', skinShade:'#926951', hair:'#5e5046', headW:.195, jaw:.127, lean:.022, ears:.113, nose:.080, noseDir:-1, eyeSkew:.011, gaze:-.015, mood:'loopy', beard:1, hat:3, flip:1, bell:0 },
+    { kit:4, skin:'#dcb287', skinShade:'#ad7a5f', hair:'#4e3b31', headW:.174, jaw:.096, lean:-.023, ears:.135, nose:.119, noseDir:-1, eyeSkew:-.009, gaze:.012, mood:'schemer', beard:2, hat:2, flip:1, bell:1 },
+    { kit:1, skin:'#bb9271', skinShade:'#8c6655', hair:'#44392e', headW:.202, jaw:.145, lean:.008, ears:.100, nose:.073, noseDir:1, eyeSkew:.006, gaze:-.010, mood:'snort', beard:1, hat:0, flip:-1, bell:0 }
   ];
   const TOYS = CREW.map((person,id)=>({...UNIFORMS[person.kit],...person,id}));
+  // Each of the late-shift elves is a different kind of troublemaker. The
+  // uneven eye apertures, wandering pupils and crooked smiles are fixed art
+  // choices, not added animation states. Tired does not have to mean miserable.
+  // Eye arrays are [left, right]; mouth coordinates are normalized head units.
+  const EXPRESSIONS = {
+    wry:      { eye:[.041,.055], lid:[.35,.12], look:[.011,.020], dy:[.004,-.006], brow:[.006,-.013], mouth:.094, depth:.037, corners:[-.006,-.028], dir:1, teeth:'gap', flush:.58 },
+    snicker:  { eye:[.052,.041], lid:[.06,.23], look:[.015,.002], dy:[-.005,.009], brow:[-.010,.002], mouth:.100, depth:.047, corners:[-.018,-.029], dir:-1, teeth:'band', flush:.52 },
+    dazed:    { eye:[.053,.040], lid:[.52,.47], look:[.019,-.014], dy:[.013,.002], brow:[.002,-.004], mouth:.099, depth:.041, corners:[-.009,-.022], dir:1, teeth:'one', flush:.83 },
+    cackle:   { eye:[.032,.041], lid:[.23,.24], look:[-.004,.007], dy:[.004,.012], brow:[-.012,-.005], mouth:.099, depth:.061, corners:[-.025,-.023], dir:1, teeth:'laugh', flush:.77 },
+    wink:     { eye:[.035,.055], lid:[.24,.08], look:[.010,.020], dy:[.000,-.005], brow:[.005,-.015], wink:-1, mouth:.095, depth:.023, corners:[.000,-.034], dir:-1, teeth:'one', flush:.58 },
+    sleepy:   { eye:[.043,.038], lid:[.58,.43], look:[.013,.004], dy:[.013,.009], brow:[.005,-.003], mouth:.103, depth:.008, corners:[-.002,-.033], dir:1, teeth:'none', flush:.88 },
+    widegrin: { eye:[.054,.059], lid:[.04,.14], look:[-.017,.016], dy:[-.008,.010], brow:[-.016,-.006], mouth:.102, depth:.051, corners:[-.025,-.033], dir:1, teeth:'gap', flush:.63 },
+    loopy:    { eye:[.050,.038], lid:[.25,.53], look:[.024,-.023], dy:[.013,-.004], brow:[-.008,.006], mouth:.099, depth:.045, corners:[-.002,-.026], dir:-1, teeth:'one', flush:.91 },
+    schemer:  { eye:[.043,.056], lid:[.33,.15], look:[-.015,-.018], dy:[.001,-.005], brow:[.001,-.015], mouth:.095, depth:.031, corners:[-.001,-.030], dir:1, teeth:'gap', flush:.48 },
+    snort:    { eye:[.050,.045], lid:[.22,.37], look:[.006,-.017], dy:[-.006,.010], brow:[-.009,.005], mouth:.108, depth:.048, corners:[-.020,-.033], dir:-1, teeth:'band', flush:.72 }
+  };
   const clamp = (n, lo, hi) => Math.max(lo, Math.min(hi, n));
   const mix = (a, b, t) => a + (b - a) * t;
   const smooth = t => { t = clamp(t, 0, 1); return t * t * (3 - 2 * t); };
@@ -603,7 +619,7 @@
       g.restore();
     }
     function face(g,pin,tick,back) {
-      const col=TOYS[pin.id%TOYS.length], cx=col.lean, mood=col.mood, hw=col.headW;
+      const col=TOYS[pin.id%TOYS.length];
       if (back) {
         // Preserve the winding-key pose with tarnished hardware.
         const twist = Math.sin(tick*.12 + pin.id)*.22;
@@ -629,104 +645,141 @@
       const U=235,c=makeSurface(.64*U,.44*U),g=c.getContext('2d');
       g.setTransform(U,0,0,U,.32*U,1.22*U);
       g.lineCap='round';g.lineJoin='round';
-      const cx=col.lean,mood=col.mood,hw=col.headW;
+      const cx=col.lean,hw=col.headW,ex=EXPRESSIONS[col.mood];
       const startled=pose==='startled'||pose==='fallen-startled',fallen=pose==='fallen'||pose==='fallen-startled',blink=pose==='blink';
+
+      // A little roughed-up rosiness: chilly cheeks, punch-red noses and
+      // under-eye fatigue, rather than the flat angry stare of the previous art.
       for(const k of [-1,1]){
         const x=cx+k*hw*.415, ey=-1.035+k*col.eyeSkew;
-        const weary=mood==='weary'||mood==='squint';
-        const width=.046+(col.id%3)*.004;
-        let h=weary?.026:mood==='scowl'?.029:mood==='side-eye'?.035:.034;
-        if(startled)h=.053;
-        if(mood==='smirk'&&k===1&&!startled)h*=.77;
-        ell(g,x,ey+.021,width*1.12,.034,'#795b495a');
+        const i=k===-1?0:1;
+        const flush=ex.flush*(fallen?.68:1);
+        ell(g,cx+k*hw*.72,-.967+(i?.007:0),.045,.029,`rgba(185,79,59,${flush*.63})`,null,1,k*.19);
+        line(g,[[cx+k*hw*.62,-.970],[cx+k*hw*.71,-.965]],'#e4a58395',.010);
+        const width=.049+(col.id%3)*.004;
+        const h=startled?.055:ex.eye[i];
+        // Soft, warm eye bags instead of an ominous dark eye mask.
+        ell(g,x,ey+.026,width*.99,.025,'#8c615242');
         if(fallen){
           line(g,[[x-.029,ey-.027],[x+.031,ey+.027]],ELF_INK,.018);
           line(g,[[x+.028,ey-.028],[x-.030,ey+.027]],ELF_INK,.018);
-        }else if(blink){
-          line(g,[[x-width*.75,ey-.004],[x,ey+.010],[x+width*.75,ey-.007]],ELF_INK,.018);
+        }else if(blink||(!startled&&ex.wink===k)){
+          // A crescent/wink, corners crinkled upward with the idle grin.
+          g.beginPath();g.moveTo(x-width*.83,ey+.004);
+          g.quadraticCurveTo(x,ey-.035,x+width*.83,ey+.006);
+          g.strokeStyle=ELF_INK;g.lineWidth=.018;g.stroke();
+          line(g,[[x+width*.72,ey+.006],[x+width*.98,ey+.014]],'#99674e',.010);
         }else{
-          const slant=startled?0:(mood==='glower'||mood==='scowl'?-k*.013:weary?k*.009:mood==='smirk'?-.010:col.eyeSkew*.75);
-          g.beginPath();g.moveTo(x-width,ey-slant);g.quadraticCurveTo(x,ey-h*1.4,x+width,ey+slant);
-          g.quadraticCurveTo(x,ey+h*1.45,x-width,ey-slant);g.closePath();
-          g.fillStyle='#e6d6b4';g.fill();g.strokeStyle=ELF_INK;g.lineWidth=.013;g.stroke();
+          const slant=startled?0:col.eyeSkew*.55;
+          g.beginPath();g.moveTo(x-width,ey-slant);
+          g.quadraticCurveTo(x,ey-h*1.49,x+width,ey+slant);
+          g.quadraticCurveTo(x,ey+h*1.46,x-width,ey-slant);g.closePath();
+          g.fillStyle='#f1dec0';g.fill();g.strokeStyle=ELF_INK;g.lineWidth=.013;g.stroke();
           g.save();g.clip();
-          const gx=x+(startled?0:col.gaze);
-          ell(g,gx,ey+.001,.019,startled?.034:.025,'#342e27');
-          ell(g,gx-.006,ey-.010,.005,.007,'#f3dfb4');
-          if(!startled&&weary){
-            poly(g,[[x-width-.01,ey-h],[x+width+.01,ey-h],[x+width,ey-.008],[x-width,ey-.001]],col.skinShade);
+          // Individual pupils glance aside, drift inward or sit at different
+          // heights. This is the deliberately loopy-eyed part of the cast.
+          const gx=x+(startled?0:ex.look[i]+col.gaze*.18);
+          const gy=ey+(startled?0:ex.dy[i]);
+          ell(g,gx,gy,.019+(col.id%2)*.002,startled?.032:Math.min(.029,h*.78),'#342c25');
+          ell(g,gx-.006,gy-.009,.006,.007,'#fbe8bd');
+          if(!startled&&ex.lid[i]>.07){
+            const lidY=ey-h*.78+h*1.38*ex.lid[i];
+            g.beginPath();g.moveTo(x-width-.01,ey-h-.012);
+            g.lineTo(x+width+.01,ey-h-.012);g.lineTo(x+width+.01,lidY+.004);
+            g.quadraticCurveTo(x,lidY-.009,x-width-.01,lidY+.001);g.closePath();
+            g.fillStyle=col.skin;g.fill();
+            g.beginPath();g.moveTo(x-width-.005,lidY+.001);
+            g.quadraticCurveTo(x,lidY-.009,x+width+.005,lidY+.004);
+            g.strokeStyle='#665044';g.lineWidth=.011;g.stroke();
           }
           g.restore();
-          line(g,[[x-width,ey-slant],[x-.008,ey-h*.65],[x+width,ey+slant]],ELF_INK,.012);
+          // Slightly thick top edge, but no inward-slanted angry brows.
+          g.beginPath();g.moveTo(x-width,ey-slant);
+          g.quadraticCurveTo(x,ey-h*1.49,x+width,ey+slant);
+          g.strokeStyle=ELF_INK;g.lineWidth=.013;g.stroke();
         }
-        // Lower lines make the eyelids feel tired and weathered, not glossy.
-        if(!startled){
-          g.beginPath();g.moveTo(x-width*.84,ey+.040);g.quadraticCurveTo(x,ey+.062,x+width*.76,ey+.041);
-          g.strokeStyle='#795d4d';g.lineWidth=.010;g.stroke();
-          if(weary)line(g,[[x-width*.53,ey+.060],[x+.009,ey+.067]],'#8a6452',.009);
+        if(!startled&&!fallen){
+          g.beginPath();g.moveTo(x-width*.78,ey+.039);
+          g.quadraticCurveTo(x,ey+.048,x+width*.74,ey+.037);
+          g.strokeStyle='#8f6855';g.lineWidth=.009;g.stroke();
         }
-        const centerB=ey-(startled?.074:.057);
-        const inner=centerB+(startled?-.008:weary?.001:(mood==='glower'||mood==='scowl')?.026:.013);
-        const outer=centerB+(startled?.004:mood==='weary'?.017:-.011);
-        const brow=[ [x+k*width,outer], [x+k*.012,centerB-.004], [x-k*width*.82,inner] ];
-        line(g,brow,col.hair,.023);
-        if(mood==='grump'||mood==='glower'||mood==='scowl')line(g,[[cx+k*.020,-1.109],[cx+k*.013,-1.083]],'#80604b',.010);
+        // Arched, asymmetric brows: one raised, one lazily relaxed.
+        const by=ey-(startled?.068:.053)+(startled?0:ex.brow[i]);
+        const arch=startled?.021:(.012+Math.abs(ex.brow[i])*.48);
+        g.beginPath();g.moveTo(x-width*.91,by+.004);
+        g.quadraticCurveTo(x-k*.009,by-arch,x+width*.91,by+.006);
+        g.strokeStyle=col.hair;g.lineWidth=.019;g.stroke();
       }
-      // The hooked or rounded noses are genuinely different silhouettes.
-      const n=col.nose, d=col.noseDir;
+
+      // The hooked/rounded nose silhouettes are unchanged. The warm blush
+      // and small highlight make the faces dazed instead of dour.
+      const n=col.nose,d=col.noseDir;
       g.save();g.translate(cx,0);g.scale(d,1);
       g.beginPath();g.moveTo(-.025,-1.023);
       g.quadraticCurveTo(.025,-1.022,n,-.978);
       g.quadraticCurveTo(n+.012,-.953,.027,-.950);
       g.quadraticCurveTo(-.036,-.952,-.039,-.977);
       g.quadraticCurveTo(-.040,-.999,-.025,-1.023);g.closePath();
-      g.fillStyle=col.id%3===0?'#bd8568':col.skin;g.fill();
-      g.strokeStyle=ELF_INK;g.lineWidth=.015;g.stroke();
+      g.fillStyle=shade(g,-.027,-1.021,n,-.952,[[0,col.skin],[.53,ex.flush>.75?'#c88968':'#d29f78'],[1,ex.flush>.75?'#b6644f':'#b9785e']]);
+      g.fill();g.strokeStyle=ELF_INK;g.lineWidth=.015;g.stroke();
       ell(g,.027,-.958,.011,.009,col.skinShade);
-      line(g,[[.018,-1.002],[n*.62,-.983]],'#f0c69a8c',.010);
+      line(g,[[.018,-1.002],[n*.64,-.983]],'#f1bd94aa',.011);
       g.restore();
 
-      if(startled){
-        g.beginPath();g.moveTo(cx-.048,-.931);g.quadraticCurveTo(cx+.013,-.950,cx+.055,-.923);
-        g.quadraticCurveTo(cx+.064,-.873,cx-.041,-.886);g.closePath();
-        g.fillStyle='#4d3530';g.fill();g.strokeStyle=ELF_INK;g.lineWidth=.012;g.stroke();
-        poly(g,[[cx-.035,-.927],[cx+.026,-.934],[cx+.021,-.912],[cx-.032,-.909]],'#ddcaa6',ELF_INK,.008);
-      }else if(fallen){
-        line(g,[[cx-.055,-.915],[cx-.023,-.927],[cx+.013,-.904],[cx+.053,-.919]],ELF_INK,.017);
-      }else if(mood==='sneer'||mood==='smirk'||mood==='side-eye'){
-        // A crooked, slightly snaggle-toothed sneer. Not a happy stock smile.
-        const k=col.id%2===0?-1:1;
-        g.save();g.translate(cx,-.916);g.scale(k,1);
-        g.beginPath();g.moveTo(-.075,.003);g.quadraticCurveTo(-.018,-.028,.074,-.021);
-        g.quadraticCurveTo(.053,.025,-.066,.018);g.closePath();
-        g.fillStyle='#553931';g.fill();g.strokeStyle=ELF_INK;g.lineWidth=.012;g.stroke();
-        poly(g,[[-.023,-.014],[.048,-.018],[.037,.004],[-.018,.008]],'#dbc49a',ELF_INK,.008);
-        line(g,[[.013,-.014],[.016,.001]],'#665647',.008);
-        g.restore();
-      }else if(mood==='scowl'){
-        poly(g,[[cx-.070,-.913],[cx-.024,-.934],[cx+.045,-.923],[cx+.069,-.902],
-          [cx+.002,-.899],[cx-.053,-.894]],'#47362d',ELF_INK,.012);
-        poly(g,[[cx-.041,-.919],[cx+.031,-.920],[cx+.051,-.907],[cx-.038,-.908]],'#dbc7a3',ELF_INK,.008);
-        line(g,[[cx-.006,-.92],[cx-.005,-.908]],'#715748',.007);
-      }else{
-        const y=-.915+(mood==='weary'?.006:0);
-        g.beginPath();g.moveTo(cx-.069,y+.012);g.quadraticCurveTo(cx-.021,y-.024,cx+.016,y-.011);
-        g.lineTo(cx+.062,y+.010);g.strokeStyle=ELF_INK;g.lineWidth=.019;g.stroke();
-        line(g,[[cx+.051,y-.002],[cx+.064,y+.017]],'#795c4c',.011);
-      }
-      // Bristly chin/sideburn edges (original roster-specific facial hair).
+      // Scruff stays, but is painted behind the expression so a wide laugh
+      // does not clip through the beard.
       if(col.beard===2){
         poly(g,[[cx-.062,-.886],[cx-.036,-.880],[cx-.01,-.890],[cx+.025,-.879],[cx+.059,-.888],
           [cx+.042,-.858],[cx+.008,-.838],[cx-.034,-.853]],col.hair,ELF_INK,.010);
         line(g,[[cx+.012,-.875],[cx+.005,-.848]],'#c2a47c77',.008);
       }else if(col.beard===1){
         for(let i=0;i<8;i++){
-          const x=cx-.081+(i*.023);
-          const y=-.887+((i+col.id)%3)*.005-Math.abs(x-cx)*.11;
+          const x=cx-.081+i*.023;
+          const y=-.884+((i+col.id)%3)*.005-Math.abs(x-cx)*.11;
           line(g,[[x,y],[x+.006,y-.009]],col.hair,.009);
         }
       }
       if(col.id%3===2)line(g,[[cx-.034,-.883],[cx+.036,-.878]],'#865e4c',.009);
+
+      if(startled){
+        // Existing panic pose; only its drawing layers are cached.
+        g.beginPath();g.moveTo(cx-.048,-.931);g.quadraticCurveTo(cx+.013,-.950,cx+.055,-.923);
+        g.quadraticCurveTo(cx+.064,-.873,cx-.041,-.886);g.closePath();
+        g.fillStyle='#4d3530';g.fill();g.strokeStyle=ELF_INK;g.lineWidth=.012;g.stroke();
+        poly(g,[[cx-.035,-.927],[cx+.026,-.934],[cx+.021,-.912],[cx-.032,-.909]],'#ddcaa6',ELF_INK,.008);
+      }else if(fallen){
+        line(g,[[cx-.055,-.915],[cx-.023,-.927],[cx+.013,-.904],[cx+.053,-.919]],ELF_INK,.017);
+      }else{
+        // Uneven grins, snaggle teeth, sleepy smirks and one broad cackle.
+        // Corners rise rather than droop; never a factory-perfect smile.
+        const w=Math.min(ex.mouth,col.jaw+.004),depth=ex.depth;
+        const ly=ex.corners[0],ry=ex.corners[1];
+        g.save();g.translate(cx,-.918);g.scale(ex.dir,1);
+        if(depth<.015){
+          g.beginPath();g.moveTo(-w,ly);g.quadraticCurveTo(-.024,.037,w,ry);
+          g.strokeStyle='#482f27';g.lineWidth=.019;g.stroke();
+          line(g,[[w-.006,ry-.006],[w+.009,ry+.010]],'#805747',.012);
+        }else{
+          g.beginPath();g.moveTo(-w,ly);g.quadraticCurveTo(-.018,.017,w,ry);
+          g.quadraticCurveTo(w*.76,depth+.013,-w*.08,depth);
+          g.quadraticCurveTo(-w*.76,depth*.94,-w,ly);g.closePath();
+          g.fillStyle='#51362c';g.fill();g.strokeStyle=ELF_INK;g.lineWidth=.012;g.stroke();
+          g.save();g.clip();
+          if(ex.teeth==='band'||ex.teeth==='gap'||ex.teeth==='laugh'){
+            g.beginPath();g.moveTo(-w*.96,ly-.014);g.quadraticCurveTo(-.018,.011,w*.96,ry-.014);
+            g.lineTo(w*.90,ry+.022);g.quadraticCurveTo(.008,.032,-w*.89,ly+.021);g.closePath();
+            g.fillStyle='#e2cda0';g.fill();g.strokeStyle='#725b46';g.lineWidth=.007;g.stroke();
+            line(g,[[w*.19,-.005],[w*.17,.022]],'#7a634e',.008);
+            if(ex.teeth==='gap')poly(g,[[-w*.33,.004],[-w*.12,.005],[-w*.14,.024],[-w*.33,.020]],'#51362c');
+          }else if(ex.teeth==='one'){
+            box(g,.004,-.009,.032,.031,'#e1ca9a','#725b46',.006,.007);
+          }
+          if(depth>.041)ell(g,w*.11,depth-.001,w*.44,.017,'#ac745b');
+          g.restore();
+          line(g,[[w-.005,ry-.005],[w+.010,ry+.007]],'#875b45',.010);
+        }
+        g.restore();
+      }
       faces.set(key,c);return c;
     }
 

@@ -52,13 +52,13 @@ A small scoring-related correction accompanies the animation work: the decorativ
 
 The foundation's clean smiling toy sprites were too polished for the intended arcade personality. This focused sprite revision replaces those faces and costumes with ten original, scruffy workshop elves while keeping the same prop/art direction elsewhere.
 
-![Before and after, same phone pin-deck frame](grfx-01-ragged-preview.webp)
+![Latest face revision, same phone pin-deck frame](grfx-01-ragged-preview.webp)
 
 [Individual ten-character sprite roster](grfx-01-ragged-roster.webp)
 
-- Distinct grumpy, weary, suspicious and crooked-toothed expressions, asymmetric ears and noses, stubble and scraggly hair.
+- Distinct wry, cheeky, loopy and dazed expressions, asymmetric eyes, crooked teeth, rosy cheeks and noses, stubble and scraggly hair. The latest face pass retains the signs of overwork but replaces the previous dour expressions with silly mischief.
 - Torn hems, uneven scarves and caps, patched fabric, dull hardware, mismatched work shoes, scuff marks and earthy uniforms.
 - Revised reverse views, worn gloves and cap art complement the existing panic, fallen, turning and spring-cap poses. Existing limbs, anchors, fall geometry, pose timing and collisions are unchanged.
 - Detailed static bodies, caps and facial poses are cached separately and deterministically. Art detail does not require new per-tick surface allocation.
 
-The full GRFX 01 smoke suite still passes, including the 20-roll gutter match and the 12-strike perfect game. Additional sprite tests cover all ten IDs, front/back views, face-state overlap, cap lift, blink/turn cycles and bounded cache reuse. Actual Canvas renders were also inspected at desktop and phone layouts. This pass does **not** change the game rules, scene, Santa, UI, audio or animation timing; character animation polish remains a separate next pass.
+The facial follow-up is art only; the existing blink, panic, fall and turning pose selection, timing and sprite anchors stay unchanged. The full GRFX 01 smoke suite still passes, including the 20-roll gutter match and the 12-strike perfect game. Additional sprite tests cover all ten IDs, front/back views, face-state overlap, cap lift, blink/turn cycles and bounded cache reuse. Actual Canvas renders were also inspected at desktop and phone layouts. This pass does **not** change the game rules, scene, Santa, UI, audio or animation timing; character animation polish remains a separate next pass.
