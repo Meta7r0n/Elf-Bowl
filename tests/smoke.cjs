@@ -1,0 +1,278 @@
+/* Run: node tests/smoke.cjs
+ * No dependencies for the logic/renderer contract tests. Optional canvas snapshots:
+ * node tests/smoke.cjs --render-dir /path (requires @napi-rs/canvas on NODE_PATH).
+ * The test VM adds private inspection hooks; no debug API is shipped in the game.
+ */
+'use strict';
+const assert = require('node:assert/strict');
+const fs = require('node:fs');
+const path = require('node:path');
+const vm = require('node:vm');
+const root = path.resolve(__dirname,'..');
+const html = fs.readFileSync(path.join(root,'index.html'),'utf8');
+const source = fs.readFileSync(path.join(root,'game.js'),'utf8');
+const art = fs.readFileSync(path.join(root,'graphics.js'),'utf8');
+
+function eventHost() {
+  const listeners = new Map();
+  return {
+    addEventListener(t,cb) { if(!listeners.has(t))listeners.set(t,[]);listeners.get(t).push(cb); },
+    fire(t,props={}) {
+      const e={type:t,preventDefault(){},pointerId:1,button:0,detail:1,...props};
+      for(const cb of listeners.get(t)||[])cb(e);
+    }
+  };
+}
+function classes(initial='') {
+  const list = new Set(initial.split(/\s+/).filter(Boolean));
+  return {add(...c){c.forEach(x=>list.add(x))},remove(...c){c.forEach(x=>list.delete(x))},
+    contains(c){return list.has(c)},toggle(c,v){const next=v===undefined?!list.has(c):!!v;next?list.add(c):list.delete(c);return next;}};
+}
+function checkedCanvas(w = 1,h = 1) {
+  let depth = 0;
+  const finite = (...args) => {
+    for(const n of args)if(typeof n==='number')assert.ok(Number.isFinite(n),'non-finite canvas coordinate');
+  };
+  const g = {save(){depth++},restore(){assert.ok(depth>0,'unbalanced restore');depth--},setTransform:finite,
+    translate:finite,rotate:finite,scale:finite,beginPath(){},closePath(){},fill(){},stroke(){},clip(){},
+    moveTo:finite,lineTo:finite,quadraticCurveTo:finite,bezierCurveTo:finite,
+    rect:finite,roundRect:finite,fillRect:finite,clearRect:finite,strokeRect:finite,
+    ellipse(x,y,rx,ry,...rest){finite(x,y,rx,ry,...rest);assert.ok(rx>=0&&ry>=0,'negative ellipse radius')},
+    arc(x,y,r,...rest){finite(x,y,r,...rest);assert.ok(r>=0,'negative arc')},
+    fillText:finite,strokeText:finite,measureText(s){return {width:String(s).length*7}},
+    createLinearGradient(...args){finite(...args);return{addColorStop:finite}},
+    createRadialGradient(...args){finite(...args);return{addColorStop:finite}},
+    drawImage(...args){finite(...args.slice(1))},
+    get depth(){return depth}
+  };
+  return {width:w,height:h,getContext(){return g}};
+}
+function makeHarness(width,height,dpr=1,factory=checkedCanvas) {
+  const rect={width,height,left:0,top:0};
+  let document, surfaceCount=0;
+  const allSurfaces=[];
+  const allocate=(w,h)=>{surfaceCount++;const c=factory(w,h);allSurfaces.push(c);return c;};
+  const nodes=new Map(), groups=new Map();
+  function element(tag='div', id='', attrs='') {
+    const cl=attrs.match(/class="([^"]*)"/)?.[1]||'';
+    const dataVal=attrs.match(/data-val="([^"]+)"/)?.[1];
+    const gag=attrs.match(/data-gag="([^"]+)"/)?.[1];
+    const dynamic=new Map();
+    return {
+      ...eventHost(), tagName:tag.toUpperCase(), id, style:{}, dataset:{val:dataVal,gag},
+      classList:classes(cl), children:[], attrs:{}, innerHTML:'',textContent:'',value:'',
+      setAttribute(k,v){this.attrs[k]=v;}, appendChild(c){this.children.push(c);return c;},
+      focus(){if(document)document.activeElement=this;},
+      getBoundingClientRect(){return {...rect}},
+      setPointerCapture(){},
+      querySelector(sel) {
+        if(sel==='.close-btn'){
+          const close={lbModal:'closeLbBtn',helpModal:'closeHelpBtn',wavModal:'closeWavBtn'}[id];
+          if(close)return nodes.get(close);
+        }
+        // The audio mixer creates rows of controls at runtime.
+        if(!dynamic.has(sel))dynamic.set(sel,element(sel==='input'?'input':'button'));
+        return dynamic.get(sel);
+      }
+    };
+  }
+  const tags = [...html.matchAll(/<([a-z][\w-]*)\b([^>]+)>/gi)];
+  for(const m of tags) {
+    const id=m[2].match(/\bid="([^"]+)"/)?.[1];
+    if(id){assert.ok(!nodes.has(id),'duplicate DOM id: '+id);nodes.set(id,element(m[1],id,m[2]));}
+  }
+  for(const [selector,filter] of [
+    ['#sandboxBar .sb-btn',m=>/data-gag=/.test(m[2])],
+    ['#crudenessGroup .opt-pill',m=>/data-val="(tame|classic|uncensored)"/.test(m[2])&&/opt-pill/.test(m[2])],
+    ['#goreGroup .opt-pill',m=>/data-val="(off|classic|extra)"/.test(m[2])&&/opt-pill/.test(m[2])],
+  ]){
+    const part=html.split('id="'+selector.split(' ')[0].slice(1)+'"')[1]?.split('</div>')[0]||'';
+    groups.set(selector,[...part.matchAll(/<([a-z][\w-]*)\b([^>]+)>/gi)].filter(filter).map(m=>element(m[1],'',m[2])));
+  }
+  const canvas=allocate(width*dpr,height*dpr);
+  Object.assign(canvas,eventHost(),{style:{},getBoundingClientRect(){return {...rect}},setPointerCapture(){}});
+  nodes.set('gameCanvas',canvas);
+  const storage=new Map();
+  const window={...eventHost(),innerWidth:width,innerHeight:height,devicePixelRatio:dpr,matchMedia(){return motion;}};
+  const motion={...eventHost(),matches:false};
+  document={...eventHost(),hidden:false,readyState:'complete',activeElement:null,
+    getElementById:id=>nodes.get(id)||null,querySelectorAll:sel=>groups.get(sel)||[],
+    querySelector:sel=>sel==='.modal.open'?[...nodes.values()].find(n=>n.classList?.contains('modal')&&n.classList.contains('open'))||null:null,
+    createElement(tag){return tag==='canvas'?allocate(1,1):element(tag);}
+  };
+  let seed=5271;
+  const math=Object.create(Math);
+  math.random=()=>{seed=(1664525*seed+1013904223)>>>0;return seed/2**32};
+  const context=vm.createContext({
+    Math:math,document,window,navigator:{},console,
+    localStorage:{getItem:k=>storage.get(k)||null,setItem:(k,v)=>storage.set(k,v)},
+    performance:{now:()=>0},requestAnimationFrame(){},setTimeout(){},clearTimeout(){},setInterval(){},clearInterval(){}
+  });
+  vm.runInContext(art,context,{filename:'graphics.js'});
+  const boot=source.replace("  if (document.readyState === 'complete') initGame();",String.raw`
+  globalThis.__test = {
+    get:()=>({gameState,gameMode,frameIndex,rollInFrame,rolls,pins,ball,tick,santaX,aimVal,spinVal,
+      powerVal,pinsBeforeRoll,holdDir,draggingLane,pinsetter,matchStats,guide:buildShotGuide(),
+      vpAlley,vpPin,W,H,inputBlocked:inputBlocked(),pendingScoreSave,bearDelay,ComedyDirector,reducedMotion}),
+    step:(n=1)=>{for(let i=0;i<n;i++)update();}, draw, resizeCanvas,
+    setShot:(x,aim,spin,power)=>{santaX=x;aimVal=aim;spinVal=spin;powerVal=power;},
+    scoreFor:(r)=>{const saved=rolls;rolls=Array.from(r);const out={frames:calcUSBCFrames(),total:getTotalScore()};rolls=saved;return out;},
+    resetMatch, resetRack:()=>{clearRackAnimation();createFreshPins();prepNextTurn();},
+    forcePartial:()=>{pins[0].standing=false;pins[0].fallAge=28;startPinsetter(false);},
+    triggerTaunt, stepBallPath, spawnParticles
+  };
+  if (document.readyState === 'complete') initGame();`);
+  assert.notEqual(boot,source,'test hook insertion failed');
+  vm.runInContext(boot,context,{filename:'game.js'});
+  const t=context.__test;
+  function draw(){
+    t.draw();
+    for(const c of allSurfaces)if(c.getContext('2d').depth!==undefined)assert.equal(c.getContext('2d').depth,0,'unbalanced canvas save');
+  }
+  return {t,canvas,window,document,storage,nodes,motion,
+    click(id){const e=nodes.get(id);assert.ok(e,'missing '+id);if(!e.disabled)e.fire('click');},
+    sandbox(g){const el=groups.get('#sandboxBar .sb-btn').find(b=>b.dataset.gag===g);assert.ok(el);if(!el.disabled)el.fire('click');},
+    resize(w,h,scale=dpr){rect.width=w;rect.height=h;window.devicePixelRatio=scale;t.resizeCanvas();},
+    draw, get surfaceCount(){return surfaceCount;}
+  };
+}
+function standing(t){return t.get().pins.filter(p=>p.standing&&!p.cleared&&!p.snatched).length}
+function shot(harness,x,aim,spin,power){
+  const {t}=harness;assert.equal(t.get().gameState,0);
+  t.setShot(x,aim,spin,power);harness.click('actionBtn');assert.equal(t.get().gameState,1);
+  t.setShot(x,aim,spin,power);harness.click('actionBtn');assert.equal(t.get().gameState,2);
+  t.setShot(x,aim,spin,power);
+  const guide=t.get().guide;assert.ok(guide.length>20);
+  harness.click('actionBtn');assert.equal(t.get().gameState,3);return guide;
+}
+function finish(h,drawEvery=false){
+  let n=0;
+  while(![0,7].includes(h.t.get().gameState)&&n<480){
+    h.t.step();n++;if(drawEvery&&n%23===0)h.draw();
+  }
+  assert.ok(n<480,'turn did not finish by 8 seconds of fixed steps');
+  return n;
+}
+function testLogic(){
+  const h=makeHarness(1366,578),t=h.t,n=h.nodes;
+  h.draw();assert.ok(t.get().inputBlocked);assert.equal(standing(t),10);assert.equal(n.get('totalScore').textContent,'0');
+  const surfaces=h.surfaceCount;h.draw();assert.equal(h.surfaceCount,surfaces,'scene and sprite cache should be reused');
+  h.click('btnSplashPlay');assert.equal(t.get().inputBlocked,false);
+  // Drag follows projection; canceled pointer or lost focus cannot keep moving.
+  const a=t.get().vpAlley;
+  h.canvas.fire('pointerdown',{clientX:a.w*.60,clientY:a.h*.75,pointerId:8});
+  assert.ok(t.get().santaX>0);
+  h.window.fire('pointercancel');assert.equal(t.get().draggingLane,false);
+  n.get('btnLeft').fire('pointerdown');t.step(4);assert.equal(t.get().holdDir,-1);
+  h.window.fire('blur');assert.equal(t.get().holdDir,0);
+  t.resetMatch();
+  h.click('actionBtn');t.step(7);const aim=t.get().aimVal, tick=t.get().tick;
+  h.click('menuBtn');t.step(45);assert.equal(t.get().tick,tick);assert.equal(t.get().aimVal,aim);
+  h.click('btnHelp');assert.ok(n.get('helpModal').classList.contains('open'));t.step(20);assert.equal(t.get().aimVal,aim);
+  h.click('closeHelpBtn');assert.equal(t.get().inputBlocked,false);
+  h.window.fire('keydown',{code:'Space',repeat:true});assert.equal(t.get().gameState,1);
+  h.window.fire('keydown',{code:'Space'});assert.equal(t.get().gameState,2);
+  t.setShot(0,0,0,.9);h.draw();t.resetMatch();
+  const guide=shot(h,0,0,0,.95);
+  // Verify actual ball centers agree with the guide before collision.
+  t.step(25);let b=t.get().ball;
+  assert.equal(t.get().gameState,4);assert.ok(b.active&&b.z>1);
+  assert.ok(guide.some(p=>Math.abs(p.z-b.z)<1e-8&&Math.abs(p.x-b.x)<1e-8));
+  let hit=false,age=0;
+  for(let i=0;i<115;i++){
+    t.step();const fallen=t.get().pins.filter(p=>!p.standing&&!p.cleared);
+    if(fallen.length){hit=true;age=Math.max(age,...fallen.map(p=>p.fallAge));}
+    if(i%17===0)h.draw();
+  }
+  assert.ok(hit,'center shot should hit pins');assert.ok(age>22,'fall animation should advance to settled pose');
+  finish(h,true);
+  const totals = t.scoreFor(Array(12).fill(10));assert.equal(totals.total,300);
+  assert.equal(t.scoreFor(Array(21).fill(5)).total,150);
+  assert.equal(t.scoreFor(Array(20).fill(0)).total,0);
+  const ending=t.scoreFor([...Array(18).fill(0),10,0,10]);
+  assert.equal(ending.total,20);assert.equal(ending.frames[9].boxes[2],'/');
+  // Practice events are visual, they don't change the counted standing rack.
+  h.click('menuBtn');h.click('btnMainMenu');h.click('btnSplashSandbox');
+  assert.equal(t.get().gameMode,'sandbox');
+  h.sandbox('bear');for(let i=0;i<140;i++){t.step();if(i%30===0)h.draw();}
+  assert.equal(standing(t),10);assert.ok(t.get().matchStats.bearSnatches>0);
+  for(const gag of ['reindeer','frog','moon','fart']){h.sandbox(gag);t.step(6);h.draw();}
+  t.forcePartial();t.step(60);h.draw();assert.ok(t.get().pinsetter.active);
+  h.sandbox('rack');assert.equal(t.get().pinsetter.active,false);
+  assert.equal(t.get().pinsetter.liftY,0);assert.equal(standing(t),10);
+  // Reset while the ball is active too.
+  shot(h,0,.3,.1,.65);t.step(30);assert.ok(t.get().ball.active);
+  h.sandbox('rack');assert.equal(t.get().ball.active,false);assert.equal(t.get().rollInFrame,0);
+  assert.equal(t.get().gameState,0);
+  // All visual event types draw, clipping/coordinates finite in each aspect ratio.
+  for(const [w,ht,dp] of [[390,647,2],[844,242,2],[320,345,1],[1024,768,1],[1366,580,1]]){
+    h.resize(w,ht,dp);h.draw();assert.equal(t.get().W,w);assert.equal(t.get().H,ht);
+    assert.equal(h.canvas.width,Math.round(w*dp));assert.equal(h.canvas.height,Math.round(ht*dp));
+    for(const type of ['rudolph','sleigh','toboggan','yeti']){t.get().ComedyDirector.spawnSkyEvent(type);t.step(12);h.draw();}
+    for(const type of ['reindeer','rabbit','frog']){t.get().ComedyDirector.spawnLaneEvent(type);t.step(20);h.draw();}
+  }
+  h.motion.fire('change',{matches:true});assert.equal(t.get().reducedMotion,true);h.draw();
+  h.click('menuBtn');h.click('btnWav');assert.ok(n.get('wavModal').classList.contains('open'));h.click('closeWavBtn');
+  // End-to-end actual rolling & rack service: 20 gutter shots across all ten frames.
+  h.click('menuBtn');h.click('btnMainMenu');h.click('btnSplashPlay');
+  for(let i=0;i<20;i++){
+    shot(h,1.35,1,1,.9);
+    finish(h,i%5===0);
+  }
+  assert.equal(t.get().gameState,7);assert.equal(t.get().frameIndex,9);
+  assert.equal(t.get().rolls.length,20);assert.ok(t.get().rolls.every(x=>x===0));
+  assert.equal(t.get().pendingScoreSave,0);assert.equal(n.get('totalScore').textContent,'0');
+  assert.ok(n.get('lbModal').classList.contains('open'));
+  // A pending score is still available after closing and reopening the board.
+  h.click('closeLbBtn');h.click('menuBtn');h.click('btnScores');
+  assert.equal(n.get('lbSubmitArea').style.display,'block');
+  n.get('lbNameInput').value='<test>';
+  h.click('lbSaveBtn');
+  const saved=JSON.parse(h.storage.get('elf_bowling_lb_v1'));
+  assert.ok(saved.some(x=>x.name==='<test>'&&x.score===0));assert.equal(t.get().pendingScoreSave,null);
+  h.click('closeLbBtn');h.click('actionBtn');assert.equal(t.get().gameState,0);assert.equal(standing(t),10);assert.equal(t.get().rolls.length,0);
+  // No more than two scene layers are regenerated for the changed viewport.
+  const earlier=h.surfaceCount;h.resize(1000,520,1);h.draw();assert.equal(h.surfaceCount,earlier+2);
+  // A second full match exercises the strike/bonus-rack paths, not just the score calculator.
+  const strikeGame=makeHarness(800,480);
+  strikeGame.click('btnSplashPlay');
+  let played=0;
+  while(strikeGame.t.get().gameState!==7&&played<21) {
+    shot(strikeGame,0,0,0,.95);finish(strikeGame,played%4===0);played++;
+  }
+  assert.equal(strikeGame.t.get().gameState,7,'center-shot match should complete');
+  const result=strikeGame.t.get();
+  assert.ok(result.matchStats.strikes>0,'center shots should produce strikes');
+  assert.ok(result.pendingScoreSave>0&&result.pendingScoreSave<=300);
+  assert.equal(result.rolls.length,played);
+  if(result.rolls.slice(-3).every(x=>x===10))assert.equal(result.rollInFrame,2);
+  console.log('PASS: input, overlay pause, shot guide, fall poses, scoring, 20 live gutter rolls, '+played+' live center rolls ('+result.pendingScoreSave+' score), sandbox/reset, local score, audio UI, five layouts, reduced motion, cached art');
+}
+function snapshots(dir){
+  const {createCanvas}=require('@napi-rs/canvas');
+  fs.mkdirSync(dir,{recursive:true});
+  for(const [tag,w,h,dpr] of [['desktop',1366,578,1],['phone',390,647,2],['landscape',844,242,1],['smallphone',320,360,1]]){
+    const sim=makeHarness(w,h,dpr,createCanvas); const t=sim.t;
+    sim.click('btnSplashPlay');sim.draw();
+    fs.writeFileSync(path.join(dir,tag+'-ready.png'),sim.canvas.toBuffer('image/png'));
+    sim.click('actionBtn');t.setShot(.25,-.14,-.28,.75);sim.draw();
+    fs.writeFileSync(path.join(dir,tag+'-aim.png'),sim.canvas.toBuffer('image/png'));
+    sim.click('actionBtn');t.setShot(0,0,0,.95);sim.click('actionBtn');
+    for(let i=0;i<120;i++){
+      t.step();
+      if(i===9||i===50||i===69||i===100){
+        sim.draw();fs.writeFileSync(path.join(dir,tag+'-shot-'+i+'.png'),sim.canvas.toBuffer('image/png'));
+      }
+    }
+    sim.draw();fs.writeFileSync(path.join(dir,tag+'-settled.png'),sim.canvas.toBuffer('image/png'));
+    finish(sim);
+    sim.click('menuBtn');sim.click('btnMainMenu');sim.click('btnSplashSandbox');
+    sim.sandbox('bear');t.step(70);sim.draw();fs.writeFileSync(path.join(dir,tag+'-bear.png'),sim.canvas.toBuffer('image/png'));
+    sim.sandbox('moon');t.step(24);sim.draw();fs.writeFileSync(path.join(dir,tag+'-spin.png'),sim.canvas.toBuffer('image/png'));
+    t.forcePartial();t.step(60);sim.draw();fs.writeFileSync(path.join(dir,tag+'-rack.png'),sim.canvas.toBuffer('image/png'));
+  }
+  console.log('Canvas-only snapshots rendered to '+dir);
+}
+testLogic();
+const i=process.argv.indexOf('--render-dir');
+if(i!==-1)snapshots(process.argv[i+1]);
