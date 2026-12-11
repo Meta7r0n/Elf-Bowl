@@ -47,7 +47,7 @@ function checkedCanvas(w = 1,h = 1) {
   };
   return {width:w,height:h,getContext(){return g}};
 }
-function makeHarness(width,height,dpr=1,factory=checkedCanvas) {
+function makeHarness(width,height,dpr=1,factory=checkedCanvas,initialSeed=5271) {
   const rect={width,height,left:0,top:0};
   let document, surfaceCount=0;
   const allSurfaces=[];
@@ -100,7 +100,7 @@ function makeHarness(width,height,dpr=1,factory=checkedCanvas) {
     querySelector:sel=>sel==='.modal.open'?[...nodes.values()].find(n=>n.classList?.contains('modal')&&n.classList.contains('open'))||null:null,
     createElement(tag){return tag==='canvas'?allocate(1,1):element(tag);}
   };
-  let seed=5271;
+  let seed=initialSeed>>>0;
   const math=Object.create(Math);
   math.random=()=>{seed=(1664525*seed+1013904223)>>>0;return seed/2**32};
   const context=vm.createContext({
@@ -119,7 +119,7 @@ function makeHarness(width,height,dpr=1,factory=checkedCanvas) {
     scoreFor:(r)=>{const saved=rolls;rolls=Array.from(r);const out={frames:calcUSBCFrames(),total:getTotalScore()};rolls=saved;return out;},
     resetMatch, resetRack:()=>{clearRackAnimation();createFreshPins();prepNextTurn();},
     forcePartial:()=>{pins[0].standing=false;pins[0].fallAge=28;startPinsetter(false);},
-    triggerTaunt, stepBallPath, spawnParticles
+    triggerTaunt, stepBallPath, spawnParticles, PIN_PHYSICS, contactFraction, resolveBallContacts, advanceFallenPin
   };
   if (document.readyState === 'complete') initGame();`);
   assert.notEqual(boot,source,'test hook insertion failed');
@@ -242,20 +242,30 @@ function testLogic(){
   h.click('closeLbBtn');h.click('actionBtn');assert.equal(t.get().gameState,0);assert.equal(standing(t),10);assert.equal(t.get().rolls.length,0);
   // No more than two scene layers are regenerated for the changed viewport.
   const earlier=h.surfaceCount;h.resize(1000,520,1);h.draw();assert.equal(h.surfaceCount,earlier+2);
-  // A second full match exercises the strike/bonus-rack paths, not just the score calculator.
+  // A second full match exercises strikes, partial racks, spares and bonus rolls,
+  // not just the score calculator. Center shots are no longer automatic strikes.
   const strikeGame=makeHarness(800,480);
   strikeGame.click('btnSplashPlay');
   let played=0;
   while(strikeGame.t.get().gameState!==7&&played<21) {
-    shot(strikeGame,0,0,0,.95);finish(strikeGame,played%4===0);played++;
+    const s=strikeGame.t.get();
+    const remaining=s.pins.filter(p=>p.standing&&!p.cleared&&!p.snatched);
+    if(remaining.length===10) {
+      const soft=s.frameIndex%3===1&&s.rollInFrame===0;
+      shot(strikeGame,s.frameIndex%2===0?.18:-.18,0,0,soft?.25:.95);
+    } else {
+      shot(strikeGame,remaining[0]?.x??0,0,0,.65);
+    }
+    finish(strikeGame,played%4===0);played++;
   }
-  assert.equal(strikeGame.t.get().gameState,7,'center-shot match should complete');
+  assert.equal(strikeGame.t.get().gameState,7,'mixed-shot match should complete');
   const result=strikeGame.t.get();
-  assert.ok(result.matchStats.strikes>0,'center shots should produce strikes');
+  assert.ok(result.matchStats.strikes>0,'skillful pocket shots should produce strikes');
+  assert.ok(result.matchStats.spares>0,'survivors should remain playable for spare attempts');
   assert.ok(result.pendingScoreSave>0&&result.pendingScoreSave<=300);
   assert.equal(result.rolls.length,played);
   if(result.rolls.slice(-3).every(x=>x===10))assert.equal(result.rollInFrame,2);
-  console.log('PASS: input, overlay pause, shot guide, fall poses, scoring, 20 live gutter rolls, '+played+' live center rolls ('+result.pendingScoreSave+' score), sandbox/reset, local score, audio UI, five layouts, reduced motion, cached art');
+  console.log('PASS: input, overlay pause, shot guide, fall poses, scoring, 20 live gutter rolls, '+played+' live pocket/spare rolls ('+result.pendingScoreSave+' score), sandbox/reset, local score, audio UI, five layouts, reduced motion, cached art');
 }
 function testSpritePoses() {
   // Exercise the revised front/back art, cap lift and every face pose in a
@@ -272,6 +282,11 @@ function testSpritePoses() {
   t.step(17);check('open eyes');
   for(const p of pins){p.gag='scream';p.gagTimer=999;}
   check('startled');
+  for(const p of pins){p.rockTicks=18;p.rockTilt=.10;}
+  check('light-contact wobble');
+  h.motion.fire('change',{matches:true});check('reduced-motion wobble');
+  h.motion.fire('change',{matches:false});
+  for(const p of pins){p.rockTicks=0;p.rockTilt=0;}
   for(const p of pins){p.standing=false;p.fallAge=40;}
   check('fallen with an active gag');
   for(const p of pins)p.gag=null;
@@ -409,10 +424,13 @@ function moonFrames(dir) {
   console.log('Mooning demo frames, one frame per 3 fixed steps: '+dir);
 }
 
-testLogic();
-testSpritePoses();
-testMoonTiming();
-const i=process.argv.indexOf('--render-dir');
-if(i!==-1)snapshots(process.argv[i+1]);
-const moonFramesIndex=process.argv.indexOf('--moon-frames-dir');
-if(moonFramesIndex!==-1)moonFrames(process.argv[moonFramesIndex+1]);
+module.exports={makeHarness,shot,finish,standing,checkedCanvas};
+if(require.main===module){
+  testLogic();
+  testSpritePoses();
+  testMoonTiming();
+  const i=process.argv.indexOf('--render-dir');
+  if(i!==-1)snapshots(process.argv[i+1]);
+  const moonFramesIndex=process.argv.indexOf('--moon-frames-dir');
+  if(moonFramesIndex!==-1)moonFrames(process.argv[moonFramesIndex+1]);
+}

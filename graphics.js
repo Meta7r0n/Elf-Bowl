@@ -921,29 +921,34 @@
       const bob = pin.standing && !quiet && !moon ? Math.sin(tick*.045 + pin.wobblePhase)*.014 + .014 : 0;
       const hop = quiet ? 0 : dance+misfire+bob;
       let vx=pin.x, vz=pin.z, vy=pin.y;
+      const tuck=pin.standing?0:state.pinsetter.active?1:smooth((age-28)/20);
       if(!pin.standing) {
-        // Physics keeps its original collision positions; visual easing prevents
-        // a ten-pin hit from instantly piling every sprite behind the pin return.
+        // Draw live carry at its physical position, so the next elf falls
+        // where the moving one actually hits. Only tuck the resting pile
+        // into the close-up as it settles or the sweep arrives.
         const spread=.68+(pin.id%4)*.16;
         const limit=lane.pitZ-spread;
         const sweeping=state.pinsetter.active&&state.pinsetter.sweepDrop>.92;
         const targetZ=sweeping?Math.max(Math.min(pin.z,limit),Math.min(pin.z,state.pinsetter.sweepZ+.32)):Math.min(pin.z,limit);
-        vx=mix(pin.impactX??pin.x,pin.x,smooth(age/19));
-        vz=mix(pin.impactZ??pin.z,targetZ,smooth(age/26));
+        vz=mix(pin.z,targetZ,tuck);
         vy=pin.y*.65;
       }
-      const sway = pin.standing ? (quiet?0:moon?moon.wiggle:Math.sin(tick*.058 + pin.wobblePhase)*.028) : 0;
+      // A resisted hit gets a short, damped wobble rather than a fall.
+      // Keep the planted feet and their collision center in the same place.
+      const rock=pin.standing&&!quiet&&!moon&&pin.rockTicks>0?
+        Math.cos((24-pin.rockTicks)*.60)*pin.rockTilt*(pin.rockTicks/24):0;
+      const sway = pin.standing ? (quiet?0:moon?moon.wiggle:Math.sin(tick*.058 + pin.wobblePhase)*.028+rock) : 0;
       const fallDir = pin.fallSide || Math.sign(pin.tilt || pin.vtilt) || 1;
       const tilt = pin.standing ? sway : fallDir * (Math.PI*.47 * smooth(age/22) + Math.sin(age*.33)*Math.exp(-age*.065)*.18);
       const p = projectToVP(vx,vy+lift+hop,vz,vp);
       const base = projectToVP(vx,0,vz,vp);
-      if (!pin.standing && vp.mode==='pin') {
+      if (tuck>0 && vp.mode==='pin') {
         // Keep the extended silhouette inside the close-up as it lays sideways.
         const length = 1.51*Math.abs(Math.sin(tilt))+.36*Math.abs(Math.cos(tilt));
         const left = (tilt<0?length:.40)*p.s, right = (tilt>0?length:.40)*p.s;
         const lo=vp.x+5+left, hi=vp.x+vp.w-5-right;
         if(lo<=hi) {
-          const shift=clamp(p.x,lo,hi)-p.x;
+          const shift=(clamp(p.x,lo,hi)-p.x)*tuck;
           p.x+=shift; base.x+=shift;
         }
       }
@@ -1294,7 +1299,7 @@
         if(vp.mode==='pin'&&c.z<13.6)continue;
         const p=projectToVP(c.x,c.y,c.z,vp);
         const result=/STRIKE|SPARE|TURKEY|GUTTER/.test(c.text);
-        if((result || /POCKET|SMACK|DELIVERY|BEAR CART/.test(c.text)) && vp.mode==='alley')continue;
+        if((result || /POCKET|HEAD ON|GLANCE|SMACK|DELIVERY|BEAR CART/.test(c.text)) && vp.mode==='alley')continue;
         g.save();g.globalAlpha=clamp(c.life/18,0,1);
         const size=clamp(Math.min(vp.w,vp.h)*.047,12,23);
         g.font=`900 ${size}px "Trebuchet MS",sans-serif`;

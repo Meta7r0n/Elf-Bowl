@@ -4,6 +4,8 @@ A small, static Christmas bowling game. Bowl a ten-frame match or try the clockw
 
 The **EB ANIM V.01** branch adds a timed mooning prank on top of the approved graphics checkpoint. See the [animation timing notes and demo](docs/animation-01-mooning.md).
 
+The **EB PHYS V.01** branch builds on that animation checkpoint with tighter, momentum-based pin carry. See the [physics balance notes](docs/physics-01-balance.md).
+
 ## Play and serve
 
 Serve the repository root with any static web host. No installation, bundler, API, CDN, or downloaded game art is required.
@@ -19,6 +21,7 @@ Open `http://localhost:8000/`. The public build consists of `index.html`, `style
 - **Position:** drag on the approach or hold the left/right controls; lock position.
 - **Aim & hook:** watch the moving aim marker and shot preview; adjust hook and lock aim.
 - **Release:** choose power and bowl. Space/Enter advances the controls; A/D or the arrow keys adjust position/hook.
+- **Strike tip:** find the pocket on either side of the head elf. Good aim and power matter; a center hit can leave a split.
 
 The two cameras adapt to the available screen. The game keeps its scorecard, local high scores, practice mode, audio settings and custom audio slots. Scores and preferences are local to the browser, not a shared online service.
 
@@ -32,6 +35,7 @@ The two cameras adapt to the available screen. The game keeps its scorecard, loc
 | `game.js` | Fixed-step simulation, scoring, input, menus and audio |
 | `assets/lane-mark.svg` | Original arcade emblem |
 | `tests/smoke.cjs` | Automated game/renderer smoke and regression test |
+| `tests/physics-balance.cjs` | Contact solver, spare, shot timing and 520-shot balance regression |
 | [Graphics audit](docs/graphics-audit.md) | Reference comparison, before/after findings, and verification |
 
 ## Check the build
@@ -40,6 +44,7 @@ The two cameras adapt to the available screen. The game keeps its scorecard, loc
 node --check graphics.js
 node --check game.js
 node tests/smoke.cjs
+node tests/physics-balance.cjs
 ```
 
 The test uses Node's built-in modules and a checked canvas/DOM harness. No runtime or test dependency installation is needed. It also supports optional actual Canvas images when `@napi-rs/canvas` is installed:

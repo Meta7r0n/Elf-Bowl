@@ -18,6 +18,16 @@
     pitZ: 20.6
   };
 
+  // Arcade contact tuning. World units match the visible ball and planted
+  // elf footprint; a hit needs actual swept contact *and* enough normal impulse.
+  const PIN_PHYSICS = Object.freeze({
+    ballRadius:.235, pinRadius:.205,
+    ballMass:6.5, ballRestitution:.16, ballToppleImpulse:.070,
+    pinRestitution:.40, pinToppleImpulse:.042,
+    pinDrag:.925, weakBounce:.15, wallBounce:.20,
+    contactEpsilon:.001, stopSpeed:.012, maxBallTicks:210
+  });
+
   const STATE = {
     POSITION: 0,
     AIM: 1,
@@ -657,6 +667,7 @@
     rot: 0,
     inGutter: false,
     hitAnyPin: false,
+    rollAge: 0,
     trail: []
   };
 
@@ -724,9 +735,9 @@
     }
   }
 
-  function addCallout(x, y, z, text, color = '#fde047') {
+  function addCallout(x, y, z, text, color = '#fde047', life = 82) {
     if (callouts.length >= 8) callouts.shift();
-    callouts.push({ x, y, z, text, color, life: 82 });
+    callouts.push({ x, y, z, text, color, life });
     if (/STRIKE|SPARE|TURKEY/.test(text)) {
       // Small matching confetti burst gives the result animation a distinct beat.
       spawnParticles(-.45, .85, LANE.headPinZ, '#ecc37d', 8);
@@ -958,11 +969,12 @@
           vtilt: 0,
           fallAge: 0,
           fallSide: 1,
-          impactX: (c - r * 0.5) * colSpacing,
-          impactZ: LANE.headPinZ + r * rowSpacing,
           standing: true,
           cleared: false,
           snatched: false,
+          knockedBy: null,
+          rockTicks: 0,
+          rockTilt: 0,
           bruised: false,
           pantsDown: false,
           gag: null,
@@ -1350,6 +1362,7 @@
     ball.rot = .9;
     ball.inGutter = false;
     ball.hitAnyPin = false;
+    ball.rollAge = 0;
     ball.trail = [];
     gameState = STATE.ROLLING;
     AudioSys.playThrow();
@@ -1360,7 +1373,7 @@
 
   // Share the projectile step with the shot guide, without mutating live ball state.
   function stepBallPath(body, spin) {
-    if (!body.inGutter && body.z > 6.5) {
+    if (!body.inGutter && !body.hitAnyPin && body.z > 6.5) {
       body.vx += ((body.z - 6.5) / 10) * spin * .0046;
     }
     body.x += body.vx; body.z += body.vz;
@@ -1381,6 +1394,154 @@
       points.push({x:body.x,z:body.z,inGutter:body.inGutter});
     }
     return points;
+  }
+
+  // Segment vs. a circular pin footprint, returning the earliest point of
+  // contact along a fixed step. Sweeping keeps the tighter radius reliable on
+  // fast shots (a ball cannot skip through a pin between two sampled centers).
+  function contactFraction(x,z,dx,dz,target,radius) {
+    const ox=x-target.x, oz=z-target.z;
+    const advance=ox*dx+oz*dz;
+    const c=ox*ox+oz*oz-radius*radius;
+    if(c<=0)return advance<0?0:null; // already brushing: only if moving inward
+    const a=dx*dx+dz*dz;
+    if(a<1e-12||advance>=0)return null;
+    const disc=advance*advance-a*c;
+    if(disc<0)return null;
+    const t=(-advance-Math.sqrt(disc))/a;
+    return t>=0&&t<=1?t:null;
+  }
+
+  function firstStandingContact(body,dx,dz,radius) {
+    let best=null;
+    for(const pin of pins){
+      if(pin===body||!pin.standing||pin.cleared||pin.snatched)continue;
+      const time=contactFraction(body.x,body.z,dx,dz,pin,radius);
+      if(time!==null&&(!best||time<best.time-1e-9))best={pin,time};
+    }
+    return best;
+  }
+
+  function rockPin(pin,nx,impulse) {
+    // A light contact can wobble a pin without counting it as down.
+    pin.rockTicks=24;
+    pin.rockTilt=(nx<0?-1:1)*Math.min(.13,.038+impulse*.8);
+    if(!pin.gag){pin.gag='scream';pin.gagTimer=30;}
+  }
+
+  function topplePin(pin,vx,vz,normalX,cause) {
+    pin.standing=false;pin.bruised=true;
+    pin.pantsDown=Math.random()<.38;
+    pin.knockedBy=cause;pin.rockTicks=0;pin.rockTilt=0;
+    // Very small angular variance breaks symmetric stacks without injecting
+    // extra speed or randomly deciding the result of a shot.
+    const scatter=(Math.random()-.5)*.055,co=Math.cos(scatter),si=Math.sin(scatter);
+    pin.vx=vx*co+vz*si;pin.vz=vz*co-vx*si;
+    const speed=Math.hypot(vx,vz);
+    pin.vy=Math.min(.098,.027+speed*.16);
+    const side=Math.abs(normalX)>.035?Math.sign(normalX):(Math.random()<.5?-1:1);
+    pin.vtilt=side*(.13+Math.min(.14,speed*.29));
+    pin.fallAge=0;pin.fallSide=side;
+    AudioSys.playPinHit(cause==='ball');
+  }
+
+  function tracePinContacts(body,radius,onImpact) {
+    // Integrate the remaining part of the step after each contact. A light
+    // tap reflects away from the standing pin instead of sticking and
+    // repeatedly applying free impulses to it.
+    let remaining=1;
+    for(let i=0;i<4&&remaining>1e-5;i++){
+      const dx=body.vx*remaining,dz=body.vz*remaining;
+      const hit=firstStandingContact(body,dx,dz,radius);
+      if(!hit){body.x+=dx;body.z+=dz;return;}
+      body.x+=dx*hit.time;body.z+=dz*hit.time;
+      remaining*=1-hit.time;
+      const px=hit.pin.x-body.x,pz=hit.pin.z-body.z,dist=Math.hypot(px,pz);
+      const speed=Math.hypot(body.vx,body.vz);
+      const nx=dist>1e-8?px/dist:body.vx/Math.max(speed,1e-8);
+      const nz=dist>1e-8?pz/dist:body.vz/Math.max(speed,1e-8);
+      const closing=body.vx*nx+body.vz*nz;
+      if(closing>0)onImpact(hit.pin,nx,nz,closing);
+      // Separate overlapping footprints at the actual contact point.
+      const sep=Math.max(0,radius-dist)+PIN_PHYSICS.contactEpsilon;
+      body.x-=nx*sep;body.z-=nz*sep;
+    }
+    // A hard cap protects the frame budget in a packed rack. Unspent tiny
+    // movement is simply omitted; no untested jump through a standing pin.
+  }
+
+  function resolveBallContacts(fromX,fromZ) {
+    const cfg=PIN_PHYSICS;
+    // Re-use the velocity already calculated by stepBallPath, and only
+    // modify the actual path once it reaches the pin deck.
+    ball.x=fromX;ball.z=fromZ;
+    tracePinContacts(ball,cfg.ballRadius+cfg.pinRadius,(pin,nx,nz,closing)=>{
+      const impulse=(1+cfg.ballRestitution)*closing/(1+1/cfg.ballMass);
+      const falls=impulse>=cfg.ballToppleImpulse;
+      const offset=Math.abs(ball.x-pin.x);
+      if(falls){
+        topplePin(pin,nx*impulse,nz*impulse,nx,'ball');
+        spawnParticles(pin.x,.7,pin.z,'#fef08a',6);
+      }else{
+        rockPin(pin,nx,impulse);
+        AudioSys.playBonk();
+      }
+      // The heavy ball transfers momentum, slowing and deflecting instead
+      // of keeping its original speed all the way through ten pins.
+      const loss=impulse/cfg.ballMass;
+      ball.vx-=loss*nx;ball.vz-=loss*nz;
+      if(!falls) {
+        // A resisted glancing tap does not keep pushing into the same elf.
+        const inward=ball.vx*nx+ball.vz*nz;
+        if(inward>0){ball.vx-=nx*inward;ball.vz-=nz*inward;}
+      }
+      if(!ball.hitAnyPin){
+        ball.hitAnyPin=true;hitStopTimer=3;triggerShake(falls?7:3,14);haptic(falls?30:14);
+        const pocket=pin.id===0&&offset>=.135&&offset<=.35;
+        const text=!falls?'GLANCE!':pocket?'POCKET!':pin.id===0?'HEAD ON!':'SMACK!';
+        addCallout(pin.x,1.3,pin.z,text,'#fde047',46);
+      }
+    });
+    // A deflected ball may now cross a gutter edge.
+    if(!ball.inGutter&&Math.abs(ball.x)>LANE.halfW){
+      ball.inGutter=true;ball.vx=0;
+      ball.x=Math.sign(ball.x)*(LANE.halfW+LANE.gutterW*.5);
+      AudioSys.playBonk();
+    }
+  }
+
+  function advanceFallenPin(pin) {
+    if(pin.standing||pin.cleared||pin.snatched)return;
+    const cfg=PIN_PHYSICS;
+    pin.fallAge++;
+    if(Math.hypot(pin.vx,pin.vz)>=cfg.stopSpeed){
+      tracePinContacts(pin,2*cfg.pinRadius,(other,nx,nz,closing)=>{
+        // Equal-mass collision: take the very same impulse out of the
+        // moving pin that is passed to its neighbor. No fixed free kick.
+        const impulse=(1+cfg.pinRestitution)*closing*.5;
+        if(impulse>=cfg.pinToppleImpulse){
+          pin.vx-=nx*impulse;pin.vz-=nz*impulse;
+          topplePin(other,nx*impulse,nz*impulse,nx,'domino');
+        }else{
+          // A gentle bump hits the footprint but leaves it standing.
+          const resist=closing*(1+cfg.weakBounce);
+          pin.vx-=nx*resist;pin.vz-=nz*resist;
+          rockPin(other,nx,impulse);
+        }
+      });
+    }else pin.vx=pin.vz=0;
+
+    pin.y=Math.max(0,pin.y+pin.vy);
+    if(pin.y>0)pin.vy-=.012;else pin.vy=0;
+    pin.vx*=cfg.pinDrag;pin.vz*=cfg.pinDrag;
+    pin.tilt+=pin.vtilt;pin.vtilt*=.9;
+    const wall=LANE.halfW+.30;
+    if(pin.x<-wall||pin.x>wall){
+      const side=Math.sign(pin.x);pin.x=side*wall;
+      if(pin.vx*side>0)pin.vx*=-cfg.wallBounce;
+    }
+    if(pin.z>LANE.pitZ+.1){pin.z=LANE.pitZ+.1;if(pin.vz>0)pin.vz=0;}
+    if(Math.hypot(pin.vx,pin.vz)<cfg.stopSpeed)pin.vx=pin.vz=0;
   }
 
   // =========================================================================
@@ -1666,6 +1827,7 @@
 
     // Tick down elf gag timers
     for (const p of pins) {
+      if (p.rockTicks>0) p.rockTicks--;
       if (p.gagTimer > 0) {
         p.gagTimer--;
         if (p.gagTimer === 0) { p.gag = null; p.headLiftY = 0; p.facingSanta = true; } else if (p.gag === 'headless' && p.gagTimer < 28) {
@@ -1700,12 +1862,13 @@
 
     if (gameState === STATE.ROLLING || gameState === STATE.SETTLING) releaseAge++;
 
+    const fallingThisStep=(gameState===STATE.ROLLING||gameState===STATE.SETTLING)?
+      pins.filter(p=>!p.standing&&!p.cleared&&!p.snatched):[];
     // Ball Rolling Physics & Lane Distraction Collisions
     if (ball.active) {
+      const fromX=ball.x,fromZ=ball.z;
+      ball.rollAge++;
       const enteredGutter = stepBallPath(ball, spinVal);
-      ball.rot = (ball.rot + Math.hypot(ball.vx,ball.vz)*1.25) % (Math.PI*2);
-      ball.trail.push({ x: ball.x, z: ball.z });
-      if (ball.trail.length > 14) ball.trail.shift();
 
       // Gutter entry check
       if (enteredGutter) AudioSys.playBonk();
@@ -1731,94 +1894,30 @@
         }
       }
 
-      // Ball -> Elf Pin Collisions
-      if (!ball.inGutter && ball.z > LANE.headPinZ - 0.8) {
-        for (const p of pins) {
-          if (!p.standing || p.cleared || p.snatched) continue;
-          const dx = p.x - ball.x;
-          const dz = p.z - ball.z;
-          const dist = Math.hypot(dx, dz);
-          if (dist < 0.56) {
-            p.standing = false;
-            p.bruised = true;
-            p.pantsDown = Math.random() < 0.38;
-            const nx = dx / (dist || 0.01);
-            const nz = dz / (dist || 0.01);
-            p.vx = nx * 0.16 + ball.vx * 0.6 + (Math.random() - 0.5) * 0.05;
-            p.vz = nz * 0.18 + ball.vz * 0.55;
-            p.vy = 0.06 + Math.random() * 0.06;
-            p.vtilt = (Math.abs(dx) > .035 ? Math.sign(dx) : (Math.random() < .5 ? -1 : 1)) * (0.14 + Math.random() * 0.14);
-            p.fallAge = 0;
-            p.impactX = p.x; p.impactZ = p.z;
-            p.fallSide = Math.sign(p.vtilt);
-
-            if (!ball.hitAnyPin) {
-              ball.hitAnyPin = true;
-              hitStopTimer = 3;
-              triggerShake(7, 14);
-              haptic(30);
-              addCallout(p.x, 1.3, p.z, Math.abs(ball.x) < 0.32 ? 'POCKET!' : 'SMACK!', '#fde047');
-            }
-            AudioSys.playPinHit(true);
-            spawnParticles(p.x, 0.7, p.z, '#fef08a', 6);
-            ball.vx += -nx * 0.014;
-          } else if (dist < 0.95 && !p.gag) {
-            p.gag = 'scream';
-            p.gagTimer = 55;
+      // Ball-to-pin: swept collision with a body-sized footprint.
+      if(!ball.inGutter&&ball.z>=LANE.headPinZ-PIN_PHYSICS.ballRadius-PIN_PHYSICS.pinRadius-.1){
+        resolveBallContacts(fromX,fromZ);
+        // Nearby survivors can flinch, but proximity alone never counts.
+        for(const p of pins){
+          if(p.standing&&!p.cleared&&!p.snatched&&!p.gag
+             &&Math.hypot(p.x-ball.x,p.z-ball.z)<.91){
+            p.gag='scream';p.gagTimer=44;
           }
         }
       }
-
-      if (ball.z > LANE.pitZ) {
-        ball.active = false;
-        AudioSys.stopRollSound();
+      ball.rot=(ball.rot+Math.hypot(ball.vx,ball.vz)*1.25)%(Math.PI*2);
+      ball.trail.push({x:ball.x,z:ball.z});
+      if(ball.trail.length>14)ball.trail.shift();
+      if(ball.z>LANE.pitZ||ball.rollAge>=PIN_PHYSICS.maxBallTicks||
+         (ball.hitAnyPin&&Math.hypot(ball.vx,ball.vz)<.065)){
+        ball.active=false;AudioSys.stopRollSound();
       }
     }
 
-    // Knocked-Down Elf Physics & Pin-to-Pin Domino Scatter
-    for (let i = 0; i < pins.length; i++) {
-      const p = pins[i];
-      if (!p.standing && !p.cleared && !p.snatched) {
-        p.fallAge++;
-        p.x += p.vx;
-        p.z += p.vz;
-        p.y = Math.max(0, p.y + p.vy);
-        if (p.y > 0) p.vy -= 0.012; else p.vy = 0;
-        p.vx *= 0.92;
-        p.vz *= 0.92;
-        p.tilt += p.vtilt;
-        p.vtilt *= 0.9;
-
-        // Domino knock into standing elves
-        if (Math.hypot(p.vx, p.vz) > 0.045) {
-          for (let j = 0; j < pins.length; j++) {
-            if (i === j) continue;
-            const o = pins[j];
-            if (!o.standing || o.cleared || o.snatched) continue;
-            const dx = o.x - p.x;
-            const dz = o.z - p.z;
-            const d = Math.hypot(dx, dz);
-            if (d < 0.58) {
-              o.standing = false;
-              o.bruised = true;
-              o.pantsDown = Math.random() < 0.38;
-              o.vx = (dx / (d || 0.01)) * 0.12 + p.vx * 0.5;
-              o.vz = (dz / (d || 0.01)) * 0.14 + p.vz * 0.5;
-              o.vy = 0.04;
-              o.vtilt = (Math.abs(dx) > .035 ? Math.sign(dx) : (Math.random() < .5 ? -1 : 1)) * 0.16;
-              o.fallAge = 0;
-              o.impactX = o.x; o.impactZ = o.z;
-              o.fallSide = Math.sign(o.vtilt);
-              AudioSys.playPinHit(false);
-            }
-          }
-        }
-
-        // Clamp pile-up inside pit walls
-        p.x = Math.max(-LANE.halfW - 0.3, Math.min(LANE.halfW + 0.3, p.x));
-        if (p.z > LANE.pitZ + 0.1) p.z = LANE.pitZ + 0.1;
-      }
-    }
+    // Domino carry is limited by the momentum of a previously fallen pin.
+    // Rack service owns positions after scoring, so the sweep cannot knock
+    // additional pins after the roll was counted.
+    for(const p of fallingThisStep)advanceFallenPin(p);
 
     if (ball.active) {
       if (!AudioSys.rollState && AudioSys.sfxOn) AudioSys.startRollSound();
