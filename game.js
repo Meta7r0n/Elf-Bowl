@@ -11,6 +11,7 @@
   const menuDrawer = document.getElementById('menuDrawer');
   const ctx = canvas.getContext('2d');
   const Gfx = window.NorthPoleGraphics;
+  const Lodge = window.NorthPoleLodge;
   const LANE = {
     halfW: 1.55,
     gutterW: 0.42,
@@ -60,6 +61,7 @@
     classic:{first:105,firstSpread:76,gap:210,gapSpread:121,reaction:.70,bird:.80,double:.28},
     uncensored:{first:65,firstSpread:66,gap:145,gapSpread:96,reaction:.92,bird:.86,double:.53}
   });
+  const SANTA_TIMING = Object.freeze({first:2,firstSpread:3,gap:4,gapSpread:3,total:132,voiceAt:34});
   const renderer = Gfx.createRenderer(ctx, LANE, STATE);
   const motionQuery = window.matchMedia ? window.matchMedia('(prefers-reduced-motion: reduce)') : null;
   let reducedMotion = !!(motionQuery && motionQuery.matches);
@@ -100,6 +102,7 @@
     splashOpen: true
   };
   let gameMode = 'classic'; // 'classic' | 'sandbox'
+  let sessionStarted = false;
 
   try {
     const savedOpts = JSON.parse(localStorage.getItem(GAME_OPTS_KEY) || '{}');
@@ -402,9 +405,24 @@
     playStrike() {
       if (!this.playCustom('strike', 0.9)) {
         [523, 659, 784, 1046].forEach((n, i) => this.tone(n, 0.22, 'square', 0.12, i * 0.08));
-        this.speak('Ho ho ho! Strike!', true);
       }
       this.playCrowdCheer(true);
+    },
+    playSantaReaction(kind) {
+      // Lower comic-register voice stabs; no interruption on every strike.
+      if(kind==='cheer'){
+        [112,129,101].forEach((f,i)=>this.tone(f,.13,'triangle',.13,i*.145,f*.73));
+      }else if(kind==='moon'){
+        this.tone(155,.19,'triangle',.14,0,84);
+      }else{
+        this.tone(104,.24,'sawtooth',.07,0,70);
+        this.tone(89,.13,'triangle',.10,.17,58);
+      }
+    },
+    playMenuTap() {
+      if(!this.ctx||!this.sfxOn)return;
+      this.tone(392,.045,'triangle',.055,0,520);
+      this.tone(587,.040,'sine',.035,.025,660);
     },
     playGutter() {
       if (!this.playCustom('gutter', 0.9)) {
@@ -555,6 +573,7 @@
   // 3. LOCAL TOP-10 LEADERBOARD & MATCH STATS (#6)
   // =========================================================================
   const LB_KEY = 'elf_bowling_lb_v1';
+  const BEST_KEY = 'elf_bowling_best_v1';
   const DEFAULT_LB = [
     { name: 'Mrs. Claus', score: 214 },
     { name: 'Rudolph', score: 188 },
@@ -599,7 +618,23 @@
     } catch (e) {}
     return DEFAULT_LB.slice();
   }
+  function personalBest(){
+    let best=loadScores().filter(row=>row.isMe).reduce((max,row)=>max===null?row.score:Math.max(max,row.score),null);
+    try{
+      const raw=localStorage.getItem(BEST_KEY);
+      const stored=Number(raw);
+      if(raw!==null&&raw!==''&&Number.isInteger(stored)&&stored>=0&&stored<=300)best=best===null?stored:Math.max(best,stored);
+    }catch(e){}
+    return best;
+  }
+  function recordPersonalBest(score){
+    const previous=personalBest();
+    if(previous!==null&&score<=previous)return false;
+    try{localStorage.setItem(BEST_KEY,String(score));}catch(e){}
+    return true;
+  }
   function saveScore(name, score) {
+    recordPersonalBest(score);
     const list = loadScores();
     list.push({ name: (name || 'SANTA').trim().slice(0, 14) || 'SANTA', score, isMe: true });
     list.sort((a, b) => b.score - a.score);
@@ -646,11 +681,16 @@
     list.forEach((row, idx) => {
       const div = document.createElement('div');
       div.className = 'lb-row' + (row.isMe ? ' me' : '');
+      const rank = document.createElement('span');
+      rank.className='lb-rank'+(idx<3?' podium':'');
+      rank.textContent=String(idx+1).padStart(2,'0');
       const name = document.createElement('span');
-      name.textContent = `#${idx + 1} ${row.name}`;
+      name.className='lb-name';
+      name.textContent = row.name+(row.isMe?' · YOU':'');
       const score = document.createElement('span');
+      score.className='lb-points';
       score.textContent = String(row.score);
-      score.style.color = '#ffe5ae';
+      div.appendChild(rank);
       div.appendChild(name);
       div.appendChild(score);
       el.appendChild(div);
@@ -810,6 +850,34 @@
     return a;
   }
 
+  const SponsorDirector={
+    menuCursor:0,flybyCursor:3,
+    currentMenu(){return Lodge.at(this.menuCursor,gameSettings.crudeness);},
+    nextMenu(){
+      this.menuCursor=(this.menuCursor+1)%Lodge.available(gameSettings.crudeness).length;
+      this.renderMenu();
+    },
+    nextFlyby(){
+      const ad=Lodge.at(this.flybyCursor,gameSettings.crudeness);
+      this.flybyCursor++;
+      return ad;
+    },
+    renderMenu(){
+      const ad=this.currentMenu();
+      const badge=document.getElementById('sponsorBadge');
+      badge.textContent=ad.badge;badge.style.backgroundColor=ad.accent;
+      document.getElementById('sponsorName').textContent=ad.name;
+      document.getElementById('sponsorTagline').textContent=ad.tagline;
+    },
+    modeChanged(){
+      this.renderMenu();
+      const e=ComedyDirector.skyEvent;
+      if(e?.type==='rudolph'&&e.sponsor&&!Lodge.allowed(e.sponsor,gameSettings.crudeness)){
+        e.sponsor=this.nextFlyby();e.banner=e.sponsor.banner;
+      }
+    }
+  };
+
   const ComedyDirector = {
     skyEvent: null,
     laneEvent: null,
@@ -826,17 +894,11 @@
       if (!this.laneBag.length) this.laneBag = shuffleBag(['reindeer', 'rabbit', 'frog']);
       return this.laneBag.pop();
     },
-    getRudolphBanner() {
-      if (gutterStreak >= 2) return 'CHECK THE GUTTERS!';
-      if (strikeStreak >= 2) return 'HOT STREAK!';
-      if (frameIndex === 9) return 'FINAL FRAME!';
-      const lines = ['LANTERN LODGE!', 'COCOA BREAK!', 'ROLL ON!', 'WINTER ARCADE!'];
-      return lines[Math.floor(Math.random() * lines.length)];
-    },
     spawnSkyEvent(forcedType = null) {
       const type = forcedType || this.nextSkyType();
       if (type === 'rudolph') {
-        this.skyEvent = { type, x: -0.18, y: 0.11, t: 0, banner: this.getRudolphBanner() };
+        const sponsor=SponsorDirector.nextFlyby();
+        this.skyEvent = { type, x: -0.18, y: 0.105, t: 0, banner:sponsor.banner,sponsor };
       } else if (type === 'sleigh') {
         this.skyEvent = { type, x: 1.15, y: 0.24, t: 0 };
       } else if (type === 'toboggan') {
@@ -887,8 +949,8 @@
         const e = this.skyEvent;
         e.t++;
         if (e.type === 'rudolph') {
-          e.x += 0.0022;
-          if (e.x > 1.38) this.skyEvent = null;
+          e.x += 0.0030;
+          if (e.x > 1.69) this.skyEvent = null;
         } else if (e.type === 'sleigh') {
           e.x -= 0.0028;
           if (e.x < -0.35) this.skyEvent = null;
@@ -1201,6 +1263,73 @@
         const cfg=this.profile();
         // Failed attempts (e.g. an occupied deck) back off as well.
         if(!this.start(this.chooseKind(cfg),'idle'))this.wait=90;
+      }
+    }
+  };
+
+  const SANTA_LINES={
+    tame:{
+      frustrated:['Oh, ginger snaps!', 'That was not in the plan.', 'Recalculate the sleigh route!'],
+      retort:['To the naughty list with you!', 'Your cocoa break is getting shorter.'],
+      cheer:['Now THAT is how you deck a hall!', 'Ho ho! Take five, boys.'],
+      moon:['That is not the moon I ordered!', 'Back to your stations, please!'],
+      close:['One more for the stocking.', 'I blame the boots.']
+    },
+    classic:{
+      frustrated:['Son of a nutcracker!', 'Well, that was a load of sleigh.', 'Damn these jingle bells!'],
+      retort:['Careful, you little stocking stuffers.', 'Keep flipping. I write the naughty list.', 'I oughta dock your beer break!'],
+      cheer:['Ho ho HOLD THAT, you little punks!', 'Now that is how you deck a hall!', 'Take that! Cocoa is on me.'],
+      moon:['I have seen enough cheeks for one shift.', 'Pull your damn trousers up!', 'That was NOT your Christmas bonus.'],
+      close:['My balls never used to hook like that.', 'Two more? Kiss my jingle bells.', 'Those little pains in the snow!']
+    },
+    uncensored:{
+      frustrated:['Damn it, Santa, get your sleigh together!', 'What a crap roll!', 'My aim went straight to hell.'],
+      retort:['Keep it up, you little smartasses!', 'Talk to the beard, pal.', 'Your beer break just got cancelled!'],
+      cheer:['Ho ho holy crap, that felt good!', 'A bowl full of whoop-ass!', 'How is THAT for overtime?'],
+      moon:['Put your damn asses away!', 'I did NOT sign up for this full moon.', 'Sweet Christmas, my eyes!'],
+      close:['My balls are killing me tonight.', 'Those little jackasses are still standing.', 'Oh, for the love of sleigh bells!']
+    }
+  };
+  const SantaDirector={
+    rng:1,waitRolls:SANTA_TIMING.first,rollsSeen:0,reaction:null,demoIndex:0,
+    random(){this.rng=(Math.imul(this.rng,1664525)+1013904223)>>>0;return this.rng/4294967296;},
+    gap(base,spread){return base+Math.floor(this.random()*spread);},
+    stop(){this.reaction=null;},
+    reset(){
+      this.rng=((pins[2]?.wobblePhase||1)*6e8)>>>0;
+      this.waitRolls=this.gap(SANTA_TIMING.first,SANTA_TIMING.firstSpread);
+      this.rollsSeen=0;this.demoIndex=0;this.stop();
+    },
+    start(kind,demo=false){
+      const mode=gameSettings.crudeness,lines=(SANTA_LINES[mode]||SANTA_LINES.classic)[kind];
+      if(!lines)return false;
+      this.reaction={kind,text:lines[Math.floor(this.random()*lines.length)],elapsed:0,
+        total:SANTA_TIMING.total,demo,voiced:false,mode};
+      AudioSys.playSantaReaction(kind);
+      return true;
+    },
+    onResult({knocked,allDown,moonRequested,heckle}){
+      this.rollsSeen++;
+      if(--this.waitRolls>0)return;
+      this.waitRolls=this.gap(SANTA_TIMING.gap,SANTA_TIMING.gapSpread);
+      if(this.reaction)return;
+      const kind=moonRequested?'moon':allDown?'cheer':knocked===0?'frustrated':heckle?'retort':'close';
+      this.start(kind);
+    },
+    demo(){
+      const kinds=['frustrated','retort','cheer','moon','close'];
+      this.start(kinds[this.demoIndex++%kinds.length],true);
+    },
+    update(){
+      const r=this.reaction;
+      if(!r)return;
+      if(r.mode!==gameSettings.crudeness){this.stop();return;}
+      if(++r.elapsed>=r.total){this.stop();return;}
+      // Give the elves their line first. If the speech queue is still busy,
+      // keep Santa's visible reaction rather than cancel another character.
+      if(!r.voiced&&r.elapsed>=SANTA_TIMING.voiceAt){
+        if(r.elapsed>SANTA_TIMING.voiceAt+36)r.voiced=true;
+        else if(!window.speechSynthesis?.speaking){r.voiced=true;AudioSys.speak(r.text,true);}
       }
     }
   };
@@ -1575,6 +1704,7 @@
     ComedyDirector.bearEvent=null;practiceBearDemo=false;
     ElfDirector.beginTurn();
     BanterDirector.beginTurn();
+    SantaDirector.stop();
     Object.assign(pinsetter,{active:false,phase:0,timer:0,freshRack:false,clawDrop:0,liftY:0,sweepDrop:0,sweepZ:15.2,decapId:null,decapPopped:false});
     hitStopTimer = 0; shakeTimer = 0; shakeAmp = 0; throwAnim = 0; releaseAge = 0; settleTimer = 0;
     holdDir = 0; draggingLane = false;
@@ -1619,6 +1749,7 @@
     createFreshPins();
     ElfDirector.reset();
     BanterDirector.reset();
+    SantaDirector.reset();
     prepNextTurn();
   }
 
@@ -1626,6 +1757,7 @@
     if (inputBlocked()) return;
     AudioSys.init();
     holdDir = 0; draggingLane = false;
+    if(gameState<=STATE.POWER)SantaDirector.stop();
     if (gameState === STATE.POSITION) {
       gameState = STATE.AIM;
       haptic(15);
@@ -1882,6 +2014,7 @@
     AudioSys.stopRollSound();
     AudioSys.playCrowdCheer(true);
     pendingScoreSave = getTotalScore();
+    recordPersonalBest(pendingScoreSave);
     updateControlsUI();
     renderLeaderboard(pendingScoreSave);
     openModal('lbModal');
@@ -2057,6 +2190,8 @@
       triggerTaunt(gameSettings.crudeness==='uncensored'?'Damn! That was ripe!':'Who cut the cheese?',standingNow[0].id,true,{crude:true});
     }
 
+    SantaDirector.onResult({knocked,allDown,moonRequested,heckle});
+
     // Sandbox Mode: Infinite frames, no game over
     if (gameMode === 'sandbox') {
       if (standingNow.length === 0) {
@@ -2189,6 +2324,7 @@
     } else if (tauntCooldown > 0) {
       tauntCooldown--;
     }
+    SantaDirector.update();
 
     if (gameState===STATE.MOON_HOLD && moonSequence) {
       updateMoonSequence();
@@ -2344,7 +2480,7 @@
       W, H, dpr, isPortrait, vpAlley, vpPin, reducedMotion, tick, gameState,
       santaX, holdDir, aimVal, spinVal, powerVal, throwAnim, releaseAge, shakeTimer, shakeAmp,
       ball, pins, pinsetter, moonSequence, particles, callouts, snowFlakes, streak: strikeStreak,
-      comedy: ComedyDirector, activeTaunt, crudeness:gameSettings.crudeness, guide: buildShotGuide()
+      comedy: ComedyDirector, activeTaunt, santaReaction:SantaDirector.reaction, crudeness:gameSettings.crudeness, guide: buildShotGuide()
     });
     updateMeterUI();
   }
@@ -2358,30 +2494,59 @@
   }
   function syncOverlayUI() {
     const modal = document.querySelector('.modal.open');
-    const open = gameSettings.splashOpen || !!modal;
+    const paused=menuDrawer.classList.contains('open');
+    const open = gameSettings.splashOpen || paused || !!modal;
     gameShell.inert = open;
     splashOverlay.inert = !!modal;
-    document.getElementById('menuBtn').setAttribute('aria-expanded',String(menuDrawer.classList.contains('open')));
+    menuDrawer.inert=!!modal||gameSettings.splashOpen;
+    document.getElementById('menuBtn').setAttribute('aria-expanded',String(paused));
     if (inputBlocked()) {
       holdDir = 0; draggingLane = false;
       AudioSys.stopRollSound();
     }
   }
   function openModal(id) {
+    AudioSys.playMenuTap();
+    const previous=document.querySelector('.modal.open');
+    if(previous&&previous.id!==id)previous.classList.remove('open');
     document.getElementById(id).classList.add('open');
     syncOverlayUI();
     const close = document.getElementById(id).querySelector('.close-btn');
     if (close) close.focus({preventScroll:true});
   }
   function closeModal(id) {
+    AudioSys.playMenuTap();
     document.getElementById(id).classList.remove('open');
     syncOverlayUI();
-    const target = gameSettings.splashOpen ? document.getElementById('btnSplashPlay') : ui.button;
+    const target = menuDrawer.classList.contains('open')?document.getElementById('btnResume'):
+      gameSettings.splashOpen ? document.getElementById('btnSplashPlay') : ui.button;
     if(target && !target.disabled)target.focus({preventScroll:true});
   }
   function setDrawer(open) {
+    if(menuDrawer.classList.contains('open')!==!!open)AudioSys.playMenuTap();
     menuDrawer.classList.toggle('open',!!open);
+    if(open)syncMenuReadouts();
     syncOverlayUI();
+    if(open)document.getElementById('btnResume').focus({preventScroll:true});
+    else if(!inputBlocked()&&!ui.button.disabled)ui.button.focus({preventScroll:true});
+  }
+
+  function syncMenuReadouts() {
+    const best=personalBest();
+    document.getElementById('lobbyBest').textContent=best===null?'—':String(best);
+    document.getElementById('lobbyAttitude').textContent=({tame:'GENTLE',classic:'MISCHIEF',uncensored:'WILD'})[gameSettings.crudeness];
+    const active=sessionStarted&&gameState!==STATE.GAMEOVER;
+    const classic=active&&gameMode==='classic',practice=active&&gameMode==='sandbox';
+    document.getElementById('splashPlayTitle').textContent=classic?'Resume match':sessionStarted&&gameState===STATE.GAMEOVER?'Play again':'Play match';
+    document.getElementById('splashPlayDetail').textContent=classic?`Frame ${frameIndex+1}/10 · ${getTotalScore()} points`:
+      practice?'Start a new ten-frame match':'10 frames · Chase the high score';
+    document.getElementById('splashPracticeTitle').textContent=practice?'Resume practice':'Practice & toy box';
+    document.getElementById('splashPracticeDetail').textContent=classic?'Switch modes · Current match ends':'Test the gags · No score pressure';
+    document.getElementById('lobbySession').textContent=classic?'Your match is paused right where you left it.':
+      practice?'Your toy box is paused. Pick up where you left off.':'Choose a mode and let the good rolls begin.';
+    document.getElementById('pauseFrame').textContent=gameMode==='sandbox'?'FREE PLAY':
+      gameState===STATE.GAMEOVER?'MATCH COMPLETE':`FRAME ${String(frameIndex+1).padStart(2,'0')} / 10`;
+    document.getElementById('pauseScore').textContent=gameMode==='sandbox'?'—':String(getTotalScore());
   }
 
   function syncOptionUI() {
@@ -2391,8 +2556,10 @@
     document.getElementById('optSfxBtn').textContent = `SFX: ${AudioSys.sfxOn ? 'ON' : 'OFF'}`;
     document.getElementById('optSfxBtn').classList.toggle('active', AudioSys.sfxOn);
     document.getElementById('optSfxBtn').setAttribute('aria-pressed',String(AudioSys.sfxOn));
-    document.getElementById('btnMusic').textContent = `🎵 Music: ${AudioSys.musicOn ? 'ON' : 'OFF'}`;
-    document.getElementById('btnSfx').textContent = `🔊 SFX: ${AudioSys.sfxOn ? 'ON' : 'OFF'}`;
+    document.getElementById('btnMusic').textContent = `♫ Music: ${AudioSys.musicOn ? 'ON' : 'OFF'}`;
+    document.getElementById('btnMusic').setAttribute('aria-pressed',String(AudioSys.musicOn));
+    document.getElementById('btnSfx').textContent = `SFX: ${AudioSys.sfxOn ? 'ON' : 'OFF'}`;
+    document.getElementById('btnSfx').setAttribute('aria-pressed',String(AudioSys.sfxOn));
     document.querySelectorAll('#crudenessGroup .opt-pill').forEach(b => {
       b.classList.toggle('active', b.dataset.val === gameSettings.crudeness);
       b.setAttribute('aria-pressed',String(b.dataset.val===gameSettings.crudeness));
@@ -2401,12 +2568,15 @@
       b.classList.toggle('active', b.dataset.val === gameSettings.gore);
       b.setAttribute('aria-pressed',String(b.dataset.val===gameSettings.gore));
     });
+    SponsorDirector.renderMenu();
+    syncMenuReadouts();
   }
 
   function startMode(mode) {
     AudioSys.init();
     const switchingMode = (gameMode !== mode);
     gameMode = mode;
+    sessionStarted = true;
     gameSettings.splashOpen = false;
     splashOverlay.classList.add('hidden');
     setDrawer(false);
@@ -2420,17 +2590,22 @@
 
   document.getElementById('btnSplashPlay').addEventListener('click', () => startMode('classic'));
   document.getElementById('btnSplashSandbox').addEventListener('click', () => startMode('sandbox'));
+  document.getElementById('btnNextSponsor').addEventListener('click',()=>{AudioSys.playMenuTap();SponsorDirector.nextMenu();});
+  document.getElementById('btnSplashSettings').addEventListener('click',()=>openModal('settingsModal'));
+  document.getElementById('btnPauseSettings').addEventListener('click',()=>openModal('settingsModal'));
+  document.getElementById('closeSettingsBtn').addEventListener('click',()=>closeModal('settingsModal'));
 
   document.getElementById('btnMainMenu').addEventListener('click', () => {
-    setDrawer(false);
     gameSettings.splashOpen = true;
+    setDrawer(false);
+    SponsorDirector.nextMenu();
     syncOptionUI();
     syncSandboxBar();
     splashOverlay.classList.remove('hidden');
     syncOverlayUI();
+    document.getElementById('btnSplashPlay').focus({preventScroll:true});
   });
   document.getElementById('btnHelp').addEventListener('click', () => {
-    setDrawer(false);
     openModal('helpModal');
   });
   document.getElementById('btnSplashHelp').addEventListener('click', () => {
@@ -2479,6 +2654,10 @@
         if(ElfDirector.queueDodge())updateControlsUI();
       } else if(['bird','double-bird','belch'].includes(g)){
         BanterDirector.start(g,'demo');
+      } else if(g==='santa'){
+        SantaDirector.demo();
+      } else if(g==='sponsor'){
+        ComedyDirector.spawnSkyEvent('rudolph');
       } else if (g === 'reindeer' || g === 'frog') {
         ComedyDirector.spawnLaneEvent(g);
       } else if (g === 'moon' && standing.length) {
@@ -2513,6 +2692,7 @@
     btn.addEventListener('click', () => {
       gameSettings.crudeness = btn.dataset.val;
       BanterDirector.modeChanged();
+      SantaDirector.stop();SponsorDirector.modeChanged();
       if (moonSequence) {
         moonSequence.covered=gameSettings.crudeness==='tame';
         for(const p of pins)if(p.gag==='moon')p.pantsDown=!p.facingSanta&&!moonSequence.covered;
@@ -2541,14 +2721,15 @@
   document.getElementById('menuBtn').addEventListener('click', () => {
     setDrawer(!menuDrawer.classList.contains('open'));
   });
+  document.getElementById('btnResume').addEventListener('click',()=>setDrawer(false));
+  document.getElementById('btnResumeClose').addEventListener('click',()=>setDrawer(false));
+  menuDrawer.addEventListener('click',e=>{if(e.target===menuDrawer)setDrawer(false);});
   document.getElementById('btnScores').addEventListener('click', () => {
-    setDrawer(false);
     renderLeaderboard(pendingScoreSave);
     openModal('lbModal');
   });
   document.getElementById('btnWav').addEventListener('click', () => {
     AudioSys.init();
-    setDrawer(false);
     renderWavStudio();
     openModal('wavModal');
   });
@@ -2580,6 +2761,7 @@
       saveScore(inp.value, pendingScoreSave);
       pendingScoreSave = null;
       renderLeaderboard(null);
+      syncMenuReadouts();
     }
   });
   document.getElementById('btnCopySummary').addEventListener('click', async () => {
@@ -2711,10 +2893,26 @@
   });
 
   window.addEventListener('keydown',e=>{
+    // Keep keyboard navigation within whichever full-screen panel owns input.
+    if(e.code==='Tab'){
+      const root=document.querySelector('.modal.open')||
+        (gameSettings.splashOpen?splashOverlay:menuDrawer.classList.contains('open')?menuDrawer:null);
+      if(root?.querySelectorAll){
+        const controls=[...root.querySelectorAll('button:not([disabled]),input:not([disabled]),[tabindex="0"]')].filter(el=>el.getClientRects().length);
+        if(controls.length){
+          const active=document.activeElement,first=controls[0],last=controls[controls.length-1];
+          if(!controls.includes(active)||(e.shiftKey?active===first:active===last)){
+            e.preventDefault();(e.shiftKey?last:first).focus();
+          }
+        }
+      }
+      return;
+    }
     if(e.code==='Escape'){
       const modal=document.querySelector('.modal.open');
       if(modal){closeModal(modal.id);return;}
       if(menuDrawer.classList.contains('open')){setDrawer(false);return;}
+      if(!gameSettings.splashOpen&&!document.hidden){setDrawer(true);return;}
     }
     if(inputBlocked())return;
     const active = document.activeElement;
@@ -2784,8 +2982,10 @@
     createFreshPins();
     ElfDirector.reset();
     BanterDirector.reset();
+    SantaDirector.reset();
     prepNextTurn();
     syncOverlayUI();
+    document.getElementById('btnSplashPlay').focus({preventScroll:true});
     requestAnimationFrame(gameLoop);
   }
 

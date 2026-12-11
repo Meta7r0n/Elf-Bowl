@@ -12,6 +12,7 @@ const root = path.resolve(__dirname,'..');
 const html = fs.readFileSync(path.join(root,'index.html'),'utf8');
 const source = fs.readFileSync(path.join(root,'game.js'),'utf8');
 const art = fs.readFileSync(path.join(root,'graphics.js'),'utf8');
+const lodge = fs.readFileSync(path.join(root,'lodge.js'),'utf8');
 
 function eventHost() {
   const listeners = new Map();
@@ -67,7 +68,7 @@ function makeHarness(width,height,dpr=1,factory=checkedCanvas,initialSeed=5271) 
       setPointerCapture(){},
       querySelector(sel) {
         if(sel==='.close-btn'){
-          const close={lbModal:'closeLbBtn',helpModal:'closeHelpBtn',wavModal:'closeWavBtn'}[id];
+          const close={lbModal:'closeLbBtn',helpModal:'closeHelpBtn',wavModal:'closeWavBtn',settingsModal:'closeSettingsBtn'}[id];
           if(close)return nodes.get(close);
         }
         // The audio mixer creates rows of controls at runtime.
@@ -112,19 +113,20 @@ function makeHarness(width,height,dpr=1,factory=checkedCanvas,initialSeed=5271) 
   const artBoot=art.replace("return {draw, invalidate(){cacheKey='';layers=[];}};",
     "return {draw, invalidate(){cacheKey='';layers=[];}, testGeometry:{jawCarryPose,polarBearPose,bearCargoPose,rudePose}};");
   assert.notEqual(artBoot,art,'renderer geometry test hook insertion failed');
+  vm.runInContext(lodge,context,{filename:'lodge.js'});
   vm.runInContext(artBoot,context,{filename:'graphics.js'});
   const boot=source.replace("  if (document.readyState === 'complete') initGame();",String.raw`
   globalThis.__test = {
     get:()=>({gameState,gameMode,frameIndex,rollInFrame,rolls,pins,ball,tick,santaX,aimVal,spinVal,
       powerVal,pinsBeforeRoll,holdDir,draggingLane,pinsetter,matchStats,guide:buildShotGuide(),
-      vpAlley,vpPin,W,H,inputBlocked:inputBlocked(),pendingScoreSave,ComedyDirector,ElfDirector,BanterDirector,activeTaunt,reducedMotion,moonSequence,practiceBearDemo,gameSettings}),
+      vpAlley,vpPin,W,H,inputBlocked:inputBlocked(),pendingScoreSave,ComedyDirector,ElfDirector,BanterDirector,SantaDirector,SponsorDirector,sessionStarted,activeTaunt,reducedMotion,moonSequence,practiceBearDemo,gameSettings}),
     step:(n=1)=>{for(let i=0;i<n;i++)update();}, draw, resizeCanvas,
     setShot:(x,aim,spin,power)=>{santaX=x;aimVal=aim;spinVal=spin;powerVal=power;},
     scoreFor:(r)=>{const saved=rolls;rolls=Array.from(r);const out={frames:calcUSBCFrames(),total:getTotalScore()};rolls=saved;return out;},
     artGeometry:renderer.testGeometry,
     resetMatch, resetRack:()=>{clearRackAnimation();createFreshPins();prepNextTurn();},
     forcePartial:()=>{pins[0].standing=false;pins[0].fallAge=28;startPinsetter(false);},
-    triggerTaunt, stepBallPath, spawnParticles, PIN_PHYSICS, CREW_TIMING, BEAR_TIMING, BANTER_TIMING, BANTER_LEVELS, contactFraction, resolveBallContacts, advanceFallenPin
+    triggerTaunt, stepBallPath, spawnParticles, PIN_PHYSICS, CREW_TIMING, BEAR_TIMING, BANTER_TIMING, BANTER_LEVELS, SANTA_TIMING, contactFraction, resolveBallContacts, advanceFallenPin
   };
   if (document.readyState === 'complete') initGame();`);
   assert.notEqual(boot,source,'test hook insertion failed');
@@ -176,7 +178,7 @@ function testLogic(){
   h.click('actionBtn');t.step(7);const aim=t.get().aimVal, tick=t.get().tick;
   h.click('menuBtn');t.step(45);assert.equal(t.get().tick,tick);assert.equal(t.get().aimVal,aim);
   h.click('btnHelp');assert.ok(n.get('helpModal').classList.contains('open'));t.step(20);assert.equal(t.get().aimVal,aim);
-  h.click('closeHelpBtn');assert.equal(t.get().inputBlocked,false);
+  h.click('closeHelpBtn');assert.equal(t.get().inputBlocked,true);h.click('btnResume');assert.equal(t.get().inputBlocked,false);
   h.window.fire('keydown',{code:'Space',repeat:true});assert.equal(t.get().gameState,1);
   h.window.fire('keydown',{code:'Space'});assert.equal(t.get().gameState,2);
   t.setShot(0,0,0,.9);h.draw();t.resetMatch();
@@ -223,7 +225,7 @@ function testLogic(){
     for(const type of ['reindeer','rabbit','frog']){t.get().ComedyDirector.spawnLaneEvent(type);t.step(20);h.draw();}
   }
   h.motion.fire('change',{matches:true});assert.equal(t.get().reducedMotion,true);h.draw();
-  h.click('menuBtn');h.click('btnWav');assert.ok(n.get('wavModal').classList.contains('open'));h.click('closeWavBtn');
+  h.click('menuBtn');h.click('btnWav');assert.ok(n.get('wavModal').classList.contains('open'));h.click('closeWavBtn');h.click('btnResume');
   // End-to-end actual rolling & rack service: 20 gutter shots across all ten frames.
   h.click('menuBtn');h.click('btnMainMenu');h.click('btnSplashPlay');
   for(let i=0;i<20;i++){
@@ -249,7 +251,7 @@ function testLogic(){
   h.click('lbSaveBtn');
   const saved=JSON.parse(h.storage.get('elf_bowling_lb_v1'));
   assert.ok(saved.some(x=>x.name==='<test>'&&x.score===0));assert.equal(t.get().pendingScoreSave,null);
-  h.click('closeLbBtn');h.click('actionBtn');assert.equal(t.get().gameState,0);assert.equal(standing(t),10);assert.equal(t.get().rolls.length,0);
+  h.click('closeLbBtn');h.click('btnResume');h.click('actionBtn');assert.equal(t.get().gameState,0);assert.equal(standing(t),10);assert.equal(t.get().rolls.length,0);
   // No more than two scene layers are regenerated for the changed viewport.
   const earlier=h.surfaceCount;h.resize(1000,520,1);h.draw();assert.equal(h.surfaceCount,earlier+2);
   // A second full match exercises strikes, partial racks, spares and bonus rolls,

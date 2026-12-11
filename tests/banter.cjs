@@ -17,7 +17,9 @@ function ready(practice=false,seed=5271,mode='classic'){
 }
 function mode(h,value){
   h.click('menuBtn');h.click('btnMainMenu');
+  h.click('btnSplashSettings');
   h.option('crudenessGroup',value);
+  h.click('closeSettingsBtn');
   h.click(h.t.get().gameMode==='sandbox'?'btnSplashSandbox':'btnSplashPlay');
 }
 function pose(t,p){

@@ -6,7 +6,7 @@
   <title>North Pole Strike! — Winter Arcade</title>
   <meta name="theme-color" content="#142f36" />
   <link rel="icon" href="assets/lane-mark.svg" type="image/svg+xml" />
-  <link rel="stylesheet" href="styles.css" />
+  <link rel="stylesheet" href="styles.css?v=clubhouse01" />
 
 </head>
 <body>
@@ -21,20 +21,13 @@
           <div class="frame-readout"><small>FRAME</small><strong id="frameReadout">01 / 10</strong></div>
           <div class="total-readout"><small>SCORE</small><strong id="totalScore">0</strong></div>
         </div>
-        <button id="menuBtn" type="button" aria-label="Menu" aria-controls="menuDrawer" aria-expanded="false"><span aria-hidden="true">☰</span><span>MENU</span></button>
-        <div id="menuDrawer">
-          <button id="btnMainMenu" class="drawer-btn" type="button">⚙️ Main Menu & Options</button>
-          <button id="btnHelp" class="drawer-btn purple" type="button">❓ How to Play</button>
-          <button id="btnScores" class="drawer-btn gold" type="button">🏆 Top-10 Scores</button>
-          <button id="btnWav" class="drawer-btn blue" type="button">🎙️ WAV Studio & Mixer</button>
-          <button id="btnMusic" class="drawer-btn green" type="button">🎵 Music: ON</button>
-          <button id="btnSfx" class="drawer-btn green" type="button">🔊 SFX: ON</button>
-          <button id="btnNew" class="drawer-btn red" type="button">🔄 Restart Match</button>
-        </div>
-
+        <button id="menuBtn" type="button" aria-label="Pause menu" aria-controls="menuDrawer" aria-expanded="false"><span aria-hidden="true">☰</span><span>PAUSE</span></button>
       </div>
       <div id="scoreStrip" class="score-strip" aria-label="Ten frame scorecard"></div>
-      <div id="sandboxBar">
+      <div id="sandboxBar" aria-label="Practice toy box">
+        <button class="sb-btn sb-reset" data-gag="rack" type="button">↻ Rack</button>
+        <button class="sb-btn sb-special" data-gag="santa" type="button">Santa reacts</button>
+        <button class="sb-btn sb-special" data-gag="sponsor" type="button">Sponsor flyby</button>
         <button class="sb-btn" data-gag="bear" type="button">Bear demo</button>
         <button class="sb-btn" data-gag="shuffle" type="button">Shuffle</button>
         <button class="sb-btn" data-gag="dodge" type="button" aria-pressed="false">Dodge next</button>
@@ -45,7 +38,6 @@
         <button class="sb-btn" data-gag="double-bird" type="button">Double bird</button>
         <button class="sb-btn" data-gag="belch" type="button">Burp</button>
         <button class="sb-btn" data-gag="fart" type="button">Misfire</button>
-        <button class="sb-btn" data-gag="rack" type="button">Reset rack</button>
       </div>
 
     </header>
@@ -67,15 +59,44 @@
       </div>
     </footer>
   </main>
+  <!-- Pause lives outside the inert gameplay shell. -->
+  <div id="menuDrawer" role="dialog" aria-modal="true" aria-label="Pause menu">
+    <section class="pause-card">
+      <div class="pause-titlebar">
+        <div><span class="eyebrow">LANTERN LODGE / INTERMISSION</span><h2>Shift paused.</h2></div>
+        <button id="btnResumeClose" class="close-btn close-icon" type="button" aria-label="Resume game">×</button>
+      </div>
+      <div class="pause-status">
+        <div><small>ON THE CLOCK</small><strong id="pauseFrame">FRAME 01 / 10</strong></div>
+        <div><small>YOUR SCORE</small><strong id="pauseScore">0</strong></div>
+        <span class="status-lamp"><i></i> Frozen</span>
+      </div>
+      <button id="btnResume" class="resume-btn" type="button"><span>▶</span> Resume game <span aria-hidden="true">›</span></button>
+      <div class="pause-grid">
+        <button id="btnMainMenu" class="pause-action" type="button"><span class="pause-glyph">⌂</span><span>Clubhouse<small>Main menu</small></span></button>
+        <button id="btnPauseSettings" class="pause-action" type="button"><span class="pause-glyph">⚙</span><span>Settings<small>Sound &amp; banter</small></span></button>
+        <button id="btnScores" class="pause-action" type="button"><span class="pause-glyph">★</span><span>Records<small>Lodge leaderboard</small></span></button>
+        <button id="btnHelp" class="pause-action" type="button"><span class="pause-glyph">?</span><span>How to play<small>Controls &amp; tricks</small></span></button>
+        <button id="btnWav" class="pause-action" type="button"><span class="pause-glyph">♫</span><span>Audio lab<small>Mixer &amp; WAVs</small></span></button>
+        <button id="btnNew" class="pause-action danger" type="button"><span class="pause-glyph">↻</span><span>Restart match<small>Fresh scorecard</small></span></button>
+      </div>
+      <div class="pause-sound">
+        <button id="btnMusic" class="quick-toggle" type="button" aria-pressed="true">Music: ON</button>
+        <button id="btnSfx" class="quick-toggle" type="button" aria-pressed="true">SFX: ON</button>
+      </div>
+      <div class="panel-foot">The lane has stopped. Your throw will wait.</div>
+    </section>
+  </div>
+
   <!-- Local Top-10 Leaderboard & End-of-Match Stats Modal (#6) -->
   <div id="lbModal" class="modal" role="dialog" aria-modal="true" aria-label="Scoreboard">
-    <div class="modal-card">
+    <div class="modal-card records-card">
       <div class="modal-head">
-        <h2>🏆 North Pole Top-10</h2>
+        <div><span class="eyebrow">LANTERN LODGE / RECORDS</span><h2>Hall of Misfits</h2></div>
         <button id="closeLbBtn" class="close-btn" type="button">Close</button>
       </div>
       <div id="lbSubmitArea" style="display:none;">
-        <p id="lbFinalMsg" style="margin:0 0 6px; font-size:14px; color:#fde047; font-weight:900;"></p>
+        <p id="lbFinalMsg" class="final-score"></p>
         <div id="lbStatsGrid" class="stats-grid"></div>
         <div class="share-row">
           <button id="btnCopySummary" class="wav-btn" type="button">📋 Copy Score Summary</button>
@@ -85,7 +106,9 @@
           <button id="lbSaveBtn" class="wav-btn test" type="button">Save</button>
         </div>
       </div>
+      <div class="record-table-head"><span>RANK / BOWLER</span><span>POINTS</span></div>
       <div id="lbList"></div>
+      <p class="panel-foot">Local device records · fictional lodge scores included.</p>
     </div>
   </div>
 
@@ -93,7 +116,7 @@
   <div id="helpModal" class="modal" role="dialog" aria-modal="true" aria-label="How to play">
     <div class="modal-card">
       <div class="modal-head">
-        <h2>❓ How to Play</h2>
+        <div><span class="eyebrow">LANTERN LODGE / FIELD GUIDE</span><h2>How to play</h2></div>
         <button id="closeHelpBtn" class="close-btn" type="button">Close</button>
       </div>
       <div class="help-section">
@@ -114,6 +137,7 @@
           <li><b>Bad manners:</b> Surviving elves can flip single or double birds, belch, blow raspberries and heckle Santa, especially after a bad roll. Leave three standing for the stink-cloud chain. Wild banter turns up the language and frequency; Gentle keeps it civil.</li>
           <li><b>Mooning:</b> Back-to-back gutters trigger the crew’s cheeky rear-facing prank. They hold it for a beat before rack service. Gentle mode keeps the prank covered.</li>
           <li><b>Unsteady crew:</b> Occasionally an elf staggers while you line up, or dodges an approaching first ball. The footsteps are real movement; spare attempts stay planted.</li>
+          <li><b>Santa &amp; sponsors:</b> Santa occasionally answers the crew or celebrates a roll. Fake lodge sponsors appear on billboards and Rudolph’s banners; try Santa reacts or Sponsor flyby in Practice.</li>
           <li><b>Polar bear pickup:</b> When the last elf falls, a four-legged polar bear pads onto the deck, lowers its head, grips a fallen elf's coat in its jaws and lumbers off before rack service. Try Bear demo, Shuffle, Dodge next and the rude gesture buttons in Practice.</li>
         </ul>
       </div>
@@ -124,7 +148,7 @@
   <div id="wavModal" class="modal" role="dialog" aria-modal="true" aria-label="Audio studio">
     <div class="modal-card">
       <div class="modal-head">
-        <h2>🎙️ Custom WAV Audio Studio</h2>
+        <div><span class="eyebrow">LANTERN LODGE / SOUND DESK</span><h2>Audio lab</h2></div>
         <button id="closeWavBtn" class="close-btn" type="button">Close</button>
       </div>
       <div class="mixer-box">
@@ -155,55 +179,91 @@
     </div>
   </div>
 
-  <!-- Splash Screen & Main Menu Overlay (#6) -->
-  <div id="splashOverlay" role="dialog" aria-label="Main menu" aria-modal="true">
-    <div class="splash-card">
-      <div class="splash-intro">
-      <div class="splash-badge">WINTER ARCADE · GRAPHICS 01</div>
-      <img class="splash-mark" src="assets/lane-mark.svg" alt="" width="104" height="104" />
-      <h1 class="splash-title"><span>NORTH POLE</span><em>STRIKE!</em></h1>
-      <p class="splash-sub">A snowbound bowling lodge, a rack of mischievous clockwork toys, and ten frames to ring the bells.</p>
+  <!-- Dedicated settings panel, shared by clubhouse and pause. -->
+  <div id="settingsModal" class="modal" role="dialog" aria-modal="true" aria-label="Game settings">
+    <div class="modal-card settings-card">
+      <div class="modal-head">
+        <div><span class="eyebrow">LANTERN LODGE / CONTROL ROOM</span><h2>Game settings</h2></div>
+        <button id="closeSettingsBtn" class="close-btn" type="button">Back</button>
       </div>
-      <div class="splash-actions">
-      <button id="btnSplashPlay" class="splash-play-btn" type="button">PLAY · 10 FRAMES</button>
-      <button id="btnSplashSandbox" class="splash-sandbox-btn" type="button">PRACTICE & TOY BOX</button>
-
-      <div class="opt-box">
-        <div class="opt-row">
-          <span>🔊 Sound & Music</span>
-          <div class="opt-pills">
-            <button id="optMusicBtn" class="opt-pill active" type="button">Music: ON</button>
-            <button id="optSfxBtn" class="opt-pill active" type="button">SFX: ON</button>
-          </div>
+      <section class="setting-section">
+        <div class="setting-heading"><h3>Sound mix</h3><small>Adjust the full mixer in Audio lab.</small></div>
+        <div class="setting-sound">
+          <button id="optMusicBtn" class="opt-pill active" type="button" aria-pressed="true">Music: ON</button>
+          <button id="optSfxBtn" class="opt-pill active" type="button" aria-pressed="true">SFX: ON</button>
         </div>
-        <div class="opt-row">
-          <span>Banter</span>
-          <div class="opt-pills" id="crudenessGroup">
-            <button class="opt-pill" data-val="tame" type="button">Gentle</button>
-            <button class="opt-pill active" data-val="classic" type="button">Mischief</button>
-            <button class="opt-pill" data-val="uncensored" type="button">Wild</button>
-          </div>
+      </section>
+      <section class="setting-section">
+        <div class="setting-heading"><h3>Attitude adjustment</h3><small>How much trouble the crew gets into.</small></div>
+        <div class="option-grid" id="crudenessGroup">
+          <button class="opt-pill" data-val="tame" type="button"><strong>Gentle</strong><small>Clean jokes, covered pranks</small></button>
+          <button class="opt-pill active" data-val="classic" type="button"><strong>Mischief</strong><small>Rowdy elves, cheeky banter</small></button>
+          <button class="opt-pill" data-val="uncensored" type="button"><strong>Wild</strong><small>Language turned up</small></button>
         </div>
-        <div class="opt-row">
-          <span>Cartoon effects</span>
-          <div class="opt-pills" id="goreGroup">
-            <button class="opt-pill" data-val="off" type="button">Off</button>
-            <button class="opt-pill active" data-val="classic" type="button">On</button>
-            <button class="opt-pill" data-val="extra" type="button">Extra</button>
-          </div>
+      </section>
+      <section class="setting-section">
+        <div class="setting-heading"><h3>Cartoon effects</h3><small>Spring pops and slapstick intensity.</small></div>
+        <div class="option-grid" id="goreGroup">
+          <button class="opt-pill" data-val="off" type="button"><strong>Off</strong><small>No cap-pop gags</small></button>
+          <button class="opt-pill active" data-val="classic" type="button"><strong>On</strong><small>Original slapstick</small></button>
+          <button class="opt-pill" data-val="extra" type="button"><strong>Extra</strong><small>More cartoon chaos</small></button>
         </div>
-      </div>
-
-      <div class="splash-sub-btns">
-        <button id="btnSplashHelp" class="drawer-btn purple" type="button">❓ Help</button>
-        <button id="btnSplashScores" class="drawer-btn gold" type="button">🏆 Top-10</button>
-        <button id="btnSplashWav" class="drawer-btn blue" type="button">🎙️ WAVs</button>
-      </div>
-      </div>
+      </section>
+      <p class="panel-foot">Preferences save on this device. Your current match is preserved.</p>
     </div>
   </div>
 
-  <script src="graphics.js" defer></script>
-  <script src="game.js" defer></script>
+  <!-- Original illustrated arcade clubhouse, not a generic settings card. -->
+  <div id="splashOverlay" role="dialog" aria-label="Main menu" aria-modal="true">
+    <div class="splash-card">
+      <header class="lobby-topbar">
+        <div class="lobby-brand">
+          <img src="assets/lane-mark.svg" alt="" width="42" height="42" />
+          <div><span class="eyebrow">LANTERN LODGE ARCADE</span><strong>THE NIGHT SHIFT</strong></div>
+        </div>
+        <div class="best-chip"><span>PERSONAL BEST</span><strong id="lobbyBest">—</strong></div>
+      </header>
+      <div class="lobby-main">
+        <section class="splash-intro">
+          <img class="lobby-art" src="assets/lodge-keyart.webp" alt="" />
+          <div class="hero-copy">
+            <span class="hero-kicker"><i></i> HOLIDAY EDITION</span>
+            <h1 class="splash-title"><span>NORTH POLE</span><em>STRIKE!</em></h1>
+            <p class="hero-sub">Ten frames. One grumpy boss. A crew with no holiday spirit.</p>
+          </div>
+          <div class="hero-caption"><span>AFTER HOURS</span><b>Everybody’s on the naughty list.</b></div>
+        </section>
+        <section class="splash-actions" aria-label="Game modes and menu">
+          <div class="lobby-heading"><div class="lobby-heading-top"><span class="eyebrow">YOUR LANE IS WAITING</span><span id="lobbyAttitude" class="attitude-chip">MISCHIEF</span></div><h2>Clock in.</h2><p id="lobbySession">Choose a mode and let the good rolls begin.</p></div>
+          <button id="btnSplashPlay" class="mode-card mode-primary" type="button">
+            <span class="mode-icon" aria-hidden="true"><svg viewBox="0 0 36 36"><circle cx="18" cy="18" r="14"/><circle cx="15" cy="12" r="2"/><circle cx="21" cy="11" r="2"/><circle cx="23" cy="17" r="2"/></svg></span>
+            <span class="mode-copy"><small>CLASSIC BOWLING</small><strong id="splashPlayTitle">Play match</strong><span id="splashPlayDetail">10 frames · Chase the high score</span></span>
+            <span class="mode-arrow" aria-hidden="true">›</span>
+          </button>
+          <button id="btnSplashSandbox" class="mode-card mode-secondary" type="button">
+            <span class="mode-icon" aria-hidden="true"><svg viewBox="0 0 36 36"><path d="m8 27 11-11m-8-8 5 5-3 4-5-1-3-6 3-2Zm13 1 4-4 4 4-4 4m-7 13 5 5 4-4-5-5"/></svg></span>
+            <span class="mode-copy"><small>FREE PLAY</small><strong id="splashPracticeTitle">Practice &amp; toy box</strong><span id="splashPracticeDetail">Test the gags · No score pressure</span></span>
+            <span class="mode-arrow" aria-hidden="true">›</span>
+          </button>
+          <nav class="menu-utilities" aria-label="Clubhouse utilities">
+            <button id="btnSplashSettings" class="utility-btn" type="button"><span aria-hidden="true">⚙</span><strong>Settings</strong></button>
+            <button id="btnSplashScores" class="utility-btn" type="button"><span aria-hidden="true">★</span><strong>Records</strong></button>
+            <button id="btnSplashHelp" class="utility-btn" type="button"><span aria-hidden="true">?</span><strong>How to</strong></button>
+            <button id="btnSplashWav" class="utility-btn" type="button"><span aria-hidden="true">♫</span><strong>Audio lab</strong></button>
+          </nav>
+          <aside class="sponsor-card" aria-label="Fictional lodge sponsor">
+            <div id="sponsorBadge" class="sponsor-badge" aria-hidden="true">SN</div>
+            <div class="sponsor-copy" aria-live="polite"><small>TONIGHT'S FICTIONAL SPONSOR</small><strong id="sponsorName">Spare Necessities</strong><p id="sponsorTagline">Putting the spare in spare parts.</p></div>
+            <button id="btnNextSponsor" class="sponsor-next" type="button" aria-label="Next fictional sponsor">›</button>
+          </aside>
+        </section>
+      </div>
+      <footer class="lobby-footer"><span><i></i> OFFLINE ARCADE · NO REAL ADS</span><span>EB PHYS / CLUBHOUSE 01</span></footer>
+    </div>
+  </div>
+
+  <script src="lodge.js?v=clubhouse01" defer></script>
+  <script src="graphics.js?v=clubhouse01" defer></script>
+  <script src="game.js?v=clubhouse01" defer></script>
 </body>
 </html>
