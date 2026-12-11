@@ -26,9 +26,13 @@
     ROLLING: 4,
     SETTLING: 5,
     PINSETTER: 6,
-    GAMEOVER: 7
+    GAMEOVER: 7,
+    MOON_HOLD: 8 // a fixed-step gag beat before its queued rack action
   };
 
+  // 60 Hz: turn for 0.2s, hold the joke for 1.6s, return for 0.2s.
+  // This is deliberately a simulation timer, never a wall-clock timeout.
+  const MOON_TIMING = Object.freeze({turnIn:12,hold:96,turnOut:12});
   const renderer = Gfx.createRenderer(ctx, LANE, STATE);
   const motionQuery = window.matchMedia ? window.matchMedia('(prefers-reduced-motion: reduce)') : null;
   let reducedMotion = !!(motionQuery && motionQuery.matches);
@@ -92,7 +96,7 @@
     { key: 'elfLaugh', label: 'Toy voice / Banter' },
     { key: 'elfHit', label: 'Toy impact / Clatter' },
     { key: 'gutter', label: 'Gutterball Yell' },
-    { key: 'moon', label: 'Wind-up spin' },
+    { key: 'moon', label: 'Mooning prank' },
     { key: 'fart', label: 'Spring misfire' },
     { key: 'santaGrunt', label: 'Santa Throw Grunt' },
     { key: 'strike', label: 'Santa Strike / Spare' },
@@ -641,6 +645,7 @@
   let framesSinceBear = 0;
   let bearDelay = 0;
   let pendingScoreSave = null;
+  let moonSequence = null; // active pose + exactly one continuation
 
   const ball = {
     active: false,
@@ -995,6 +1000,7 @@
       }
     }
     AudioSys.playClank();
+    updateControlsUI();
   }
 
   function updatePinsetter() {
@@ -1218,7 +1224,8 @@
       phase = 'power'; pos = powerVal;
       const spin = Math.round(spinVal*100);
       readout = `Power · ${Math.round(powerVal*100)}%${spin!==0?` / ${spin<0?'L':'R'} ${Math.abs(spin)}%`:''}`;
-    } else if (gameState === STATE.PINSETTER) readout = 'Rack service';
+    } else if (gameState === STATE.MOON_HOLD) readout = moonSequence?.next.kind==='practice-reset'?'Rack queued':'Cheeky crew';
+    else if (gameState === STATE.PINSETTER) readout = 'Rack service';
     else if (gameState === STATE.GAMEOVER) readout = 'Match complete';
     else readout = 'Ball in play';
     const pct = Math.round(Math.max(0,Math.min(1,pos))*1000)/10;
@@ -1248,6 +1255,9 @@
       ui.button.textContent='BOWL!'; ui.step.textContent='3 / 3 · RELEASE';
     } else if(gameState===STATE.GAMEOVER) {
       ui.button.textContent='PLAY AGAIN'; ui.step.textContent='MATCH COMPLETE';
+    } else if(gameState===STATE.MOON_HOLD) {
+      ui.button.textContent='ELF PRANK…';
+      ui.step.textContent='HOLD THAT POSE';
     } else {
       ui.button.textContent=gameState===STATE.PINSETTER?'RESETTING RACK…':'ROLLING…';
       ui.step.textContent=gameState===STATE.PINSETTER?'RACK SERVICE':'WATCH THE PIN DECK';
@@ -1260,6 +1270,7 @@
   }
 
   function clearRackAnimation() {
+    cancelMoonSequence();
     Object.assign(pinsetter,{active:false,phase:0,timer:0,freshRack:false,clawDrop:0,liftY:0,sweepDrop:0,sweepZ:15.2,decapId:null,decapPopped:false});
     hitStopTimer = 0; shakeTimer = 0; shakeAmp = 0; throwAnim = 0; releaseAge = 0; settleTimer = 0;
     holdDir = 0; draggingLane = false;
@@ -1375,9 +1386,89 @@
   // =========================================================================
   // 10. ROLL EVALUATION, LODGE EFFECTS & MATCH COMPLETION
   // =========================================================================
+  function cancelMoonSequence() {
+    // Restore only gag participants, not unrelated knocked-down pins.
+    for (const p of pins) {
+      if (p.gag !== 'moon') continue;
+      p.gag = null; p.gagTimer = 0; p.facingSanta = true;
+      p.pantsDown = false; p.headLiftY = 0;
+    }
+    moonSequence = null;
+  }
+
+  function beginMoonSequence(next) {
+    if (moonSequence) return false;
+    const crew = pins.filter(p => p.standing && !p.cleared && !p.snatched);
+    if (!crew.length) return false;
+    moonSequence = {
+      elapsed:0, phase:'turn-in', ...MOON_TIMING,
+      total:MOON_TIMING.turnIn+MOON_TIMING.hold+MOON_TIMING.turnOut,
+      covered:gameSettings.crudeness==='tame', fromState:gameState, next
+    };
+    for (const p of crew) {
+      p.gag = 'moon'; p.gagTimer = moonSequence.total;
+      p.facingSanta = true; p.pantsDown = false; p.headLiftY = 0;
+    }
+    holdDir = 0; draggingLane = false;
+    gameState = STATE.MOON_HOLD;
+    AudioSys.stopRollSound();
+    AudioSys.playMoon();
+    triggerTaunt('Fresh air break, boss!',crew[0].id,true);
+    updateControlsUI();
+    return true;
+  }
+
+  function finishMatch() {
+    gameState = STATE.GAMEOVER;
+    AudioSys.stopRollSound();
+    AudioSys.playCrowdCheer(true);
+    pendingScoreSave = getTotalScore();
+    updateControlsUI();
+    renderLeaderboard(pendingScoreSave);
+    openModal('lbModal');
+  }
+
+  function continueRoll(next, moonRequested) {
+    // Score the roll once, then wait to move the machinery (or open the final
+    // score dialog). The gag has no ability to alter a counted rack.
+    if (moonRequested && beginMoonSequence(next)) return;
+    if (next.kind==='gameover') finishMatch();
+    else startPinsetter(next.freshRack);
+  }
+
+  function updateMoonSequence() {
+    const seq = moonSequence;
+    if (!seq) return;
+    seq.elapsed++;
+    const holdEnd=seq.turnIn+seq.hold;
+    seq.phase=seq.elapsed<seq.turnIn?'turn-in':seq.elapsed<holdEnd?'hold':'turn-out';
+    const back=seq.elapsed>=seq.turnIn/2 && seq.elapsed<=holdEnd+seq.turnOut/2;
+    for (const p of pins) {
+      if (p.gag!=='moon') continue;
+      p.gagTimer = Math.max(0,seq.total-seq.elapsed);
+      p.facingSanta = !back;
+      p.pantsDown = back && !seq.covered;
+    }
+    if (seq.elapsed<seq.total) return;
+
+    // Detach the continuation before invoking it. No deferred reset can run
+    // twice or fire later after switching modes or restarting.
+    const next=seq.next;
+    cancelMoonSequence();
+    activeTaunt = null;
+    holdDir = 0; draggingLane = false;
+    if (next.kind==='gameover') finishMatch();
+    else if (next.kind==='practice-reset') resetPracticeRack();
+    else if (next.kind==='resume') {
+      gameState=next.state;
+      updateControlsUI();
+    } else startPinsetter(next.freshRack);
+  }
+
   function evaluateRoll() {
     const standingNow = pins.filter(p => p.standing && !p.cleared && !p.snatched);
     const knocked = Math.max(0, pinsBeforeRoll - standingNow.length);
+    let moonRequested = false;
 
     if (knocked === 0 && ball.inGutter) {
       matchStats.gutters++;
@@ -1386,9 +1477,7 @@
       AudioSys.playGutter();
       addCallout(0, 1.4, 14.5, 'GUTTERBALL!!', '#f87171');
       if (gutterStreak >= 2 && standingNow.length > 0) {
-        standingNow.forEach(p => { p.gag = 'moon'; p.gagTimer = 240; p.facingSanta = false; });
-        AudioSys.playMoon();
-        triggerTaunt('Spin cycle activated!', standingNow[0].id, true);
+        moonRequested = true;
       } else {
         triggerTaunt('GUTTERBALL!! HAHAHA!', null, true);
       }
@@ -1416,13 +1505,13 @@
         AudioSys.playStrike();
         strikeStreak++;
         addCallout(0, 1.6, 17.0, 'STRIKE!!', '#fde047');
-        startPinsetter(true);
+        continueRoll({kind:'rack',freshRack:true},moonRequested);
       } else if (rollInFrame === 0) {
         rollInFrame = 1;
-        startPinsetter(false);
+        continueRoll({kind:'rack',freshRack:false},moonRequested);
       } else {
         rollInFrame = 0;
-        startPinsetter(true);
+        continueRoll({kind:'rack',freshRack:true},moonRequested);
       }
       return;
     }
@@ -1490,13 +1579,7 @@
     }
 
     if (gameOver) {
-      gameState = STATE.GAMEOVER;
-      AudioSys.stopRollSound();
-      AudioSys.playCrowdCheer(true);
-      pendingScoreSave = getTotalScore();
-      updateControlsUI();
-      renderLeaderboard(pendingScoreSave);
-      openModal('lbModal');
+      continueRoll({kind:'gameover'},moonRequested);
       return;
     }
 
@@ -1507,7 +1590,7 @@
       bearDelay = 40;
     }
 
-    startPinsetter(freshRack);
+    continueRoll({kind:'rack',freshRack},moonRequested);
   }
 
   // =========================================================================
@@ -1556,6 +1639,11 @@
       else activeTaunt = null;
     } else if (tauntCooldown > 0) {
       tauntCooldown--;
+    }
+
+    if (gameState===STATE.MOON_HOLD && moonSequence) {
+      updateMoonSequence();
+      return;
     }
 
     if (bearDelay > 0 && gameState <= STATE.AIM && --bearDelay === 0) {
@@ -1757,7 +1845,7 @@
     renderer.draw({
       W, H, dpr, isPortrait, vpAlley, vpPin, reducedMotion, tick, gameState,
       santaX, holdDir, aimVal, spinVal, powerVal, throwAnim, releaseAge, shakeTimer, shakeAmp,
-      ball, pins, pinsetter, particles, callouts, snowFlakes, streak: strikeStreak,
+      ball, pins, pinsetter, moonSequence, particles, callouts, snowFlakes, streak: strikeStreak,
       comedy: ComedyDirector, activeTaunt, guide: buildShotGuide()
     });
     updateMeterUI();
@@ -1854,33 +1942,44 @@
     closeModal('helpModal');
   });
 
+  function resetPracticeRack() {
+    clearRackAnimation();
+    bearDelay = 0; activeTaunt = null; particles = []; callouts = [];
+    ComedyDirector.bearEvent = null; ComedyDirector.laneEvent = null;
+    rollInFrame = 0;
+    createFreshPins();
+    prepNextTurn();
+  }
+
   // Sandbox Gag Quick-Trigger Buttons (#6)
   document.querySelectorAll('#sandboxBar .sb-btn').forEach(btn => {
     btn.addEventListener('click', () => {
       if(inputBlocked() || gameMode !== 'sandbox')return;
       AudioSys.init();
       const g = btn.dataset.gag;
+      if (moonSequence) {
+        // Don't skip/restart the comedic beat even if Rack is tapped repeatedly.
+        if (g==='rack') {
+          moonSequence.next={kind:'practice-reset'};
+          updateMeterUI();
+        }
+        return;
+      }
+      if (gameState>STATE.POWER && g!=='rack')return;
       const standing = pins.filter(p => p.standing && !p.cleared && !p.snatched);
       if (g === 'bear') {
         ComedyDirector.triggerBearSnatch();
       } else if (g === 'reindeer' || g === 'frog') {
         ComedyDirector.spawnLaneEvent(g);
       } else if (g === 'moon' && standing.length) {
-        standing.forEach(p => { p.gag = 'moon'; p.gagTimer = 260; p.facingSanta = false; });
-        AudioSys.playMoon();
-        triggerTaunt('Spin cycle activated!', standing[0].id, true);
+        beginMoonSequence({kind:'resume',state:gameState});
       } else if (g === 'fart' && standing.length) {
         standing[0].gag = 'fart'; standing[0].gagTimer = 240;
         standing.slice(1, 3).forEach(p => { p.gag = 'barf'; p.gagTimer = 240; });
         AudioSys.playFart();
         triggerTaunt('Oops! Loose spring!', standing[0].id, true);
       } else if (g === 'rack') {
-        clearRackAnimation();
-        bearDelay = 0; activeTaunt = null; particles = []; callouts = [];
-        ComedyDirector.bearEvent = null; ComedyDirector.laneEvent = null;
-        rollInFrame = 0;
-        createFreshPins();
-        prepNextTurn();
+        resetPracticeRack();
       }
     });
   });
@@ -1902,6 +2001,10 @@
   document.querySelectorAll('#crudenessGroup .opt-pill').forEach(btn => {
     btn.addEventListener('click', () => {
       gameSettings.crudeness = btn.dataset.val;
+      if (moonSequence) {
+        moonSequence.covered=gameSettings.crudeness==='tame';
+        for(const p of pins)if(p.gag==='moon')p.pantsDown=!p.facingSanta&&!moonSequence.covered;
+      }
       saveGameSettings();
       syncOptionUI();
     });
@@ -2103,6 +2206,12 @@
     }
     if(inputBlocked())return;
     const active = document.activeElement;
+    if(gameState===STATE.MOON_HOLD) {
+      const bowlingKey=['ArrowLeft','ArrowRight','KeyA','KeyD'].includes(e.code);
+      const primaryKey=['Space','Enter'].includes(e.code);
+      if(bowlingKey || (primaryKey&&(!active||active.tagName!=='BUTTON'||active===ui.button)))e.preventDefault();
+      return;
+    }
     if(active && (active.tagName==='INPUT' || active.tagName==='TEXTAREA' || active.isContentEditable))return;
     if(e.code==='ArrowLeft'||e.code==='KeyA'){e.preventDefault();holdDir=-1;}
     else if(e.code==='ArrowRight'||e.code==='KeyD'){e.preventDefault();holdDir=1;}

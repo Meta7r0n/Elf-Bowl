@@ -2,6 +2,8 @@
 
 A small, static Christmas bowling game. Bowl a ten-frame match or try the clockwork cast in the practice toy box. The **EB GRFX V.01** graphics branch gives the game its own illustrated winter-lodge identity.
 
+The **EB ANIM V.01** branch adds a timed mooning prank on top of the approved graphics checkpoint. See the [animation timing notes and demo](docs/animation-01-mooning.md).
+
 ## Play and serve
 
 Serve the repository root with any static web host. No installation, bundler, API, CDN, or downloaded game art is required.

@@ -341,7 +341,7 @@
     const bodies = new Map();
     // Lazily cache the detailed static head art too. Hat angle, blink/panic
     // selection, and the rotating back key still use the existing pose logic.
-    const caps = new Map(), faces = new Map();
+    const caps = new Map(), faces = new Map(), moonBodies = new Map();
     let ballSprite = null;
 
     function makeSurface(w, h) {
@@ -528,6 +528,86 @@
       }
       bodies.set(key,c);
       return c;
+    }
+
+    function moonBody(variant,covered) {
+      // Original rear-facing slapstick costume pose. The head/back and boots
+      // reuse the approved sprite; the lowered garment is a separate cached
+      // overlay. Gentle mode uses patched, striped long johns instead.
+      const key=variant+':'+covered;
+      if(moonBodies.has(key))return moonBodies.get(key);
+      const col=TOYS[variant],U=235;
+      const c=makeSurface(.88*U,1.43*U),g=c.getContext('2d');
+      g.setTransform(U,0,0,U,.44*U,1.37*U);
+      g.lineCap='round';g.lineJoin='round';
+      const body=toyBody(variant,true);
+      // Original back of head, neck and shoulders. Keep the feet at the
+      // unchanged world-space anchor even when the pose crouches.
+      g.save();g.beginPath();g.rect(-.44,-1.37,.88,.77);g.clip();
+      g.drawImage(body,-.44,-1.37,.88,1.43);g.restore();
+      g.save();g.beginPath();g.rect(-.44,-.155,.88,.215);g.clip();
+      g.drawImage(body,-.44,-1.37,.88,1.43);g.restore();
+
+      // Bunched trouser legs and a sagging waistband.
+      for(const k of [-1,1]){
+        poly(g,[[k*.125-.065,-.289],[k*.125+.066,-.289],[k*.125+.071,-.132],
+          [k*.125-.067,-.127]],col.dark,ELF_INK,.017);
+      }
+      poly(g,[[-.230,-.273],[-.149,-.249],[-.056,-.262],[.060,-.239],[.151,-.269],
+        [.234,-.250],[.241,-.169],[.173,-.150],[.080,-.176],[.003,-.147],
+        [-.091,-.175],[-.160,-.147],[-.236,-.178]],col.dark,ELF_INK,.018);
+      line(g,[[-.216,-.213],[-.133,-.197],[-.055,-.217],[.049,-.193],[.133,-.211],[.219,-.195]],col.light,.016);
+      ragPatch(g,-.205,-.228,.075,.059,col.patch,1);
+
+      // Two simple, nonsexual cartoon cheek lobes; no anatomical detail.
+      // All geometry/skin tones are drawn from the game's own original cast.
+      g.beginPath();g.moveTo(0,-.534);
+      g.quadraticCurveTo(-.105,-.590,-.203,-.520);
+      g.quadraticCurveTo(-.266,-.459,-.239,-.347);
+      g.quadraticCurveTo(-.217,-.228,-.114,-.228);
+      g.quadraticCurveTo(-.049,-.231,0,-.268);
+      g.quadraticCurveTo(.048,-.230,.114,-.228);
+      g.quadraticCurveTo(.217,-.228,.239,-.347);
+      g.quadraticCurveTo(.266,-.459,.203,-.520);
+      g.quadraticCurveTo(.105,-.590,0,-.534);g.closePath();
+      g.fillStyle=covered?'#c9b490':shade(g,-.19,-.53,.21,-.25,[[0,col.skin],[.62,col.skin],[1,col.skinShade]]);
+      g.fill();g.strokeStyle=ELF_INK;g.lineWidth=.018;g.stroke();
+      if(covered){
+        g.save();g.clip();
+        // Worn festive stripes, a stitched seat seam and a little rag patch.
+        for(let j=0;j<6;j++) {
+          const x=-.275+j*.103;
+          poly(g,[[x,-.60],[x+.041,-.60],[x+.103,-.20],[x+.058,-.20]],j%2?'#855951':'#765c47');
+        }
+        g.restore();
+        line(g,[[0,-.515],[-.008,-.384],[0,-.271]],'#746653',.014);
+        ragPatch(g,.083,-.369,.097,.072,col.patch,-1);
+      }else{
+        // Shading and a single understated dividing line keep the gag legible
+        // at small sizes without turning the sprite into detailed anatomy.
+        ell(g,-.132,-.397,.074,.063,'#d09a7470',null,1,-.16);
+        ell(g,.122,-.386,.070,.060,'#b8755b3b',null,1,.13);
+        g.beginPath();g.moveTo(0,-.511);
+        g.quadraticCurveTo(-.024,-.403,0,-.298);
+        g.strokeStyle='#875f4e';g.lineWidth=.016;g.stroke();
+      }
+
+      // Lifted, frayed coat tail and work gloves holding its edges.
+      poly(g,[[-.201,-.714],[-.171,-.661],[-.063,-.685],[.025,-.662],
+        [.169,-.705],[.219,-.655],[.222,-.542],[.164,-.562],[.108,-.509],
+        [.044,-.556],[-.026,-.518],[-.110,-.562],[-.168,-.526],
+        [-.220,-.549]],col.coat,ELF_INK,.018);
+      line(g,[[-.178,-.608],[-.092,-.638],[.006,-.612],[.093,-.638],[.183,-.599]],col.light,.014);
+      stitches(g,.137,-.615,.043,.042,'#b69d75');
+      for(const k of [-1,1]){
+        const elbow=[k*.284,-.664],hand=[k*.241,-.553];
+        line(g,[[k*.165,-.785],elbow,hand],ELF_INK,.108);
+        line(g,[[k*.165,-.785],elbow,hand],col.coat,.077);
+        line(g,[[k*.24,-.589],[k*.275,-.575]],col.scarf,.038);
+        ell(g,hand[0],hand[1],.056,.055,'#77614c',ELF_INK,.014);
+        line(g,[[hand[0]-k*.011,hand[1]-.022],[hand[0]+k*.018,hand[1]-.004]],'#b69d76',.010);
+      }
+      moonBodies.set(key,c);return c;
     }
 
     function ornamentBall() {
@@ -811,15 +891,34 @@
     function shadowAt(g,x,y,s,rx=.29,ry=.085,alpha=.24) {
       ell(g,x,y,s*rx,s*ry,`rgba(32,55,61,${alpha})`);
     }
+    function moonPose(pin,state) {
+      const seq=state.moonSequence;
+      if(!seq||!pin.standing||pin.gag!=='moon')return null;
+      const end=seq.turnIn+seq.hold,e=seq.elapsed;
+      // A single half-turn in, sustained rear-facing pose, then half-turn
+      // out. During the hold, cos(PI) stays -1: never flip back and forth.
+      const turn=e<seq.turnIn?smooth(e/seq.turnIn):
+        e<end?1:1-smooth((e-end)/seq.turnOut);
+      const back=turn>=.5;
+      const bend=back?(state.reducedMotion?1:smooth((turn-.5)*2)):0;
+      const wiggle=seq.phase==='hold'&&!state.reducedMotion?
+        Math.sin((e-seq.turnIn)*.23+pin.id*.64)*.044:0;
+      return {
+        back, bend, wiggle, covered:seq.covered,
+        width:state.reducedMotion?1:Math.max(.44,Math.abs(Math.cos(turn*Math.PI)))
+      };
+    }
+
     function toy(g,pin,vp,state) {
       if (pin.cleared || pin.snatched) return;
       const quiet = state.reducedMotion, tick = state.tick;
       const age = pin.fallAge || 0;
       const colIndex = pin.id % TOYS.length, col = TOYS[colIndex];
+      const moon=moonPose(pin,state);
       const lift = pin.standing && state.pinsetter.active ? state.pinsetter.liftY * .32 : 0;
       const dance = pin.standing && pin.gag === 'dance' ? Math.abs(Math.sin(tick*.14 + pin.id))*.13 : 0;
       const misfire = pin.standing && pin.gag === 'fart' ? Math.abs(Math.sin(tick*.18 + pin.id))*.18 : 0;
-      const bob = pin.standing && !quiet ? Math.sin(tick*.045 + pin.wobblePhase)*.014 + .014 : 0;
+      const bob = pin.standing && !quiet && !moon ? Math.sin(tick*.045 + pin.wobblePhase)*.014 + .014 : 0;
       const hop = quiet ? 0 : dance+misfire+bob;
       let vx=pin.x, vz=pin.z, vy=pin.y;
       if(!pin.standing) {
@@ -833,7 +932,7 @@
         vz=mix(pin.impactZ??pin.z,targetZ,smooth(age/26));
         vy=pin.y*.65;
       }
-      const sway = pin.standing ? (quiet?0:Math.sin(tick*.058 + pin.wobblePhase)*.028) : 0;
+      const sway = pin.standing ? (quiet?0:moon?moon.wiggle:Math.sin(tick*.058 + pin.wobblePhase)*.028) : 0;
       const fallDir = pin.fallSide || Math.sign(pin.tilt || pin.vtilt) || 1;
       const tilt = pin.standing ? sway : fallDir * (Math.PI*.47 * smooth(age/22) + Math.sin(age*.33)*Math.exp(-age*.065)*.18);
       const p = projectToVP(vx,vy+lift+hop,vz,vp);
@@ -851,14 +950,19 @@
       if (p.s < 4 || p.x < vp.x-p.s || p.x > vp.x+vp.w+p.s || p.y > vp.y+vp.h+p.s*1.5) return;
       shadowAt(g,base.x,base.y,p.s,pin.standing?.29:.55,pin.standing?.10:.08,clamp(.26-(vy+lift)*.095,.07,.26));
       const compression = !quiet && !pin.standing && age<13 ? Math.sin(age/13*Math.PI)*.14 : 0;
-      const flipped = pin.standing && pin.gag === 'moon';
-      const spin = flipped ? Math.cos(tick*.035 + pin.id*.19) : 1;
-      const back = flipped && spin < 0;
-      g.save(); g.translate(p.x,p.y); g.scale(p.s,p.s); g.rotate(tilt);
-      g.scale((flipped?Math.max(.48, Math.abs(spin)):1)*(1+compression*.5),1-compression);
-      arms(g,pin,tick,col,quiet);
-      g.drawImage(toyBody(colIndex,back),-.44,-1.37,.88,1.43);
-      face(g,pin,tick,back);
+      const back=!!(moon&&moon.back);
+      g.save();g.translate(p.x,p.y);g.scale(p.s,p.s);g.rotate(tilt);
+      g.scale((moon?moon.width:1)*(1+compression*.5),1-compression);
+      if(back){
+        // Bent-forward, cheeky pose with a very small hip wiggle.
+        // Hold the feet fixed; the silhouette returns before the pinsetter.
+        g.scale(1+moon.bend*.05,1-moon.bend*.15);
+        g.drawImage(moonBody(colIndex,moon.covered),-.44,-1.37,.88,1.43);
+      }else{
+        arms(g,pin,tick,col,quiet);
+        g.drawImage(toyBody(colIndex,false),-.44,-1.37,.88,1.43);
+        face(g,pin,tick,false);
+      }
       // Restore a popped cap with a spring, rather than a missing character.
       const liftCap = pin.headLiftY ? pin.headLiftY * .21 : 0;
       if (liftCap > .02) {
@@ -927,8 +1031,9 @@
 
     function bowler(g,vp,state) {
       if(vp.mode!=='alley')return;
-      const releasing=state.gameState===states.THROWING;
-      const released=state.gameState>=states.ROLLING && state.gameState<=states.SETTLING;
+      const visualState=state.moonSequence&&state.moonSequence.fromState<=states.POWER?state.moonSequence.fromState:state.gameState;
+      const releasing=visualState===states.THROWING;
+      const released=visualState>=states.ROLLING && visualState<=states.SETTLING;
       const follow=released ? 1-smooth((state.releaseAge-12)/34) : 0;
       const phase=releasing?smooth(state.throwAnim/20):follow;
       const p=projectToVP(state.santaX-.34-phase*.06,0,-.60,vp);
@@ -936,7 +1041,7 @@
       // Keep a full coat silhouette visible even at the edge of a narrow phone view.
       if (vp.w > U*1.24+6) p.x=clamp(p.x,vp.x+U*.62+3,vp.x+vp.w-U*.62-3);
       const lean=phase*.13;
-      const moving=state.gameState===states.POSITION && state.holdDir!==0;
+      const moving=visualState===states.POSITION && state.holdDir!==0;
       const stride=moving?Math.sin(state.tick*.22)*.065:0;
       // Mink-shadow / coat and mitten pose. Seen from the back, toward the pins.
       shadowAt(g,p.x,p.y,U,.45,.12,.27);
@@ -981,7 +1086,7 @@
       // Separate, screen-space arm: hand reaches the actual projected release point.
       const shoulder=[p.x+U*.39,p.y-U*.94];
       const release=projectToVP(state.santaX,.28,.5,vp);
-      const wind=releasing?Math.sin(Math.min(1,state.throwAnim/20)*Math.PI):state.gameState===states.POWER?state.powerVal*.74:0;
+      const wind=releasing?Math.sin(Math.min(1,state.throwAnim/20)*Math.PI):visualState===states.POWER?state.powerVal*.74:0;
       const gripX=p.x+U*(.57+.12*wind), gripY=p.y-U*(.53-.21*wind);
       const hand=releasing||released ? [
         mix(gripX,release.x,releasing?phase:follow),
@@ -991,7 +1096,7 @@
       line(g,[shoulder,elbow,hand],C.ink,Math.max(1.4,U*.163));
       line(g,[shoulder,elbow,hand],'#a64c52',Math.max(1,U*.121));
       ell(g,hand[0],hand[1],U*.092,U*.085,'#e5d1ad',C.ink,Math.max(.8,U*.015));
-      if(state.gameState<=states.THROWING) {
+      if(visualState<=states.THROWING) {
         const r=mix(U*.165,release.s*.235,releasing?phase:0);
         ballImage(g,hand[0],hand[1],r,phase*.9);
       }
@@ -1185,6 +1290,7 @@
       }
       // Result plaques move only a little and remain inside their camera.
       for(const c of state.callouts.slice(-3)) {
+        if(state.moonSequence&&!/GUTTER/.test(c.text))continue;
         if(vp.mode==='pin'&&c.z<13.6)continue;
         const p=projectToVP(c.x,c.y,c.z,vp);
         const result=/STRIKE|SPARE|TURKEY|GUTTER/.test(c.text);
@@ -1203,7 +1309,7 @@
       }
     }
     function speech(g,vp,state) {
-      if(vp.mode!=='pin'||!state.activeTaunt||state.callouts.some(c=>/STRIKE|SPARE|TURKEY|GUTTER/.test(c.text)))return;
+      if(vp.mode!=='pin'||state.moonSequence||!state.activeTaunt||state.callouts.some(c=>/STRIKE|SPARE|TURKEY|GUTTER/.test(c.text)))return;
       const a=state.activeTaunt, pin=state.pins.find(p=>p.id===a.pinId);
       if(!pin||!pin.standing||pin.cleared||pin.snatched)return;
       if(vp.h<157)return;
@@ -1276,7 +1382,7 @@
       for(const p of state.pins)entities.push({z:p.z, paint:()=>toy(ctx,p,vp,state)});
       const d=state.comedy.laneEvent,b=state.comedy.bearEvent;
       if(d)entities.push({z:d.z,paint:()=>laneToy(ctx,d,vp,state)});
-      if(b)entities.push({z:b.z,paint:()=>bearCart(ctx,b,vp,state)});
+      if(b&&(!state.moonSequence||vp.mode==='alley'))entities.push({z:b.z,paint:()=>bearCart(ctx,b,vp,state)});
       const ballNear=vp.mode==='alley'&&state.ball.active&&state.ball.z<2.6;
       if(state.ball.active&&!ballNear)entities.push({z:state.ball.z,paint:()=>rollingBall(ctx,vp,state)});
       entities.sort((a,b)=>b.z-a.z);

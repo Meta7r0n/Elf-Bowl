@@ -113,7 +113,7 @@ function makeHarness(width,height,dpr=1,factory=checkedCanvas) {
   globalThis.__test = {
     get:()=>({gameState,gameMode,frameIndex,rollInFrame,rolls,pins,ball,tick,santaX,aimVal,spinVal,
       powerVal,pinsBeforeRoll,holdDir,draggingLane,pinsetter,matchStats,guide:buildShotGuide(),
-      vpAlley,vpPin,W,H,inputBlocked:inputBlocked(),pendingScoreSave,bearDelay,ComedyDirector,reducedMotion}),
+      vpAlley,vpPin,W,H,inputBlocked:inputBlocked(),pendingScoreSave,bearDelay,ComedyDirector,reducedMotion,moonSequence,gameSettings}),
     step:(n=1)=>{for(let i=0;i<n;i++)update();}, draw, resizeCanvas,
     setShot:(x,aim,spin,power)=>{santaX=x;aimVal=aim;spinVal=spin;powerVal=power;},
     scoreFor:(r)=>{const saved=rolls;rolls=Array.from(r);const out={frames:calcUSBCFrames(),total:getTotalScore()};rolls=saved;return out;},
@@ -196,7 +196,9 @@ function testLogic(){
   assert.equal(t.get().gameMode,'sandbox');
   h.sandbox('bear');for(let i=0;i<140;i++){t.step();if(i%30===0)h.draw();}
   assert.equal(standing(t),10);assert.ok(t.get().matchStats.bearSnatches>0);
-  for(const gag of ['reindeer','frog','moon','fart']){h.sandbox(gag);t.step(6);h.draw();}
+  for(const gag of ['reindeer','frog']){h.sandbox(gag);t.step(6);h.draw();}
+  h.sandbox('moon');t.step(24);h.draw();finish(h,true);
+  h.sandbox('fart');t.step(6);h.draw();
   t.forcePartial();t.step(60);h.draw();assert.ok(t.get().pinsetter.active);
   h.sandbox('rack');assert.equal(t.get().pinsetter.active,false);
   assert.equal(t.get().pinsetter.liftY,0);assert.equal(standing(t),10);
@@ -217,6 +219,13 @@ function testLogic(){
   h.click('menuBtn');h.click('btnMainMenu');h.click('btnSplashPlay');
   for(let i=0;i<20;i++){
     shot(h,1.35,1,1,.9);
+    if(i===19){
+      let awaitMoon=0;while(t.get().gameState!==8&&awaitMoon++<480)t.step();
+      assert.equal(t.get().moonSequence.next.kind,'gameover');
+      assert.ok(!n.get('lbModal').classList.contains('open'));
+      t.step(t.get().moonSequence.total-1);
+      assert.ok(!n.get('lbModal').classList.contains('open'),'final result must wait for the gag');
+    }
     finish(h,i%5===0);
   }
   assert.equal(t.get().gameState,7);assert.equal(t.get().frameIndex,9);
@@ -252,7 +261,7 @@ function testSpritePoses() {
   // Exercise the revised front/back art, cap lift and every face pose in a
   // controlled test rack. No game timing or collision changes are needed.
   const h=makeHarness(960,500),t=h.t;
-  h.click('btnSplashPlay');
+  h.click('btnSplashSandbox');
   const pins=t.get().pins;
   assert.equal(new Set(pins.map(p=>p.id)).size,10);
   const check=(label)=>{
@@ -269,15 +278,86 @@ function testSpritePoses() {
   check('fallen');
   for(const p of pins){p.standing=true;p.fallAge=0;p.gag='headless';p.gagTimer=999;p.headLiftY=.7;}
   check('cap spring');
-  for(const p of pins){p.headLiftY=0;p.gag='moon';p.gagTimer=999;}
-  for(let i=0;i<32;i++){t.step(7);check('turn');}
-  for(const p of pins){p.gag=null;p.gagTimer=0;}
+  for(const p of pins){p.headLiftY=0;p.gag=null;p.gagTimer=0;}
+  h.sandbox('moon');
+  for(let i=0;i<18;i++){t.step(7);check('moon pose');}
+  t.get().gameSettings.crudeness='tame';h.sandbox('moon');t.step(18);check('covered moon');
+  finish(h,true);
   for(let i=0;i<40;i++){t.step(7);check('blink/idle');}
-  // In one viewport: main + two scenery layers + ball + each of ten
-  // characters' two body views, one cap, and five possible face states.
-  assert.ok(h.surfaceCount<=4+10*(2+1+5),'elf sprite caches must stay bounded');
+  // Main + two scenery layers + ball + each character's two body views,
+  // one cap, five possible face states and two rear-prank costume versions.
+  assert.ok(h.surfaceCount<=4+10*(2+1+5+2),'elf sprite caches must stay bounded');
   console.log('PASS: all ten elf sprites, face variants, reverse views, cap spring and bounded sprite cache');
 }
+function testMoonTiming() {
+  const h=makeHarness(960,500),t=h.t;
+  h.click('btnSplashPlay');
+  shot(h,1.35,1,1,.9);finish(h);
+  assert.equal(t.get().moonSequence,null,'a single gutter must not pause the rack');
+  shot(h,1.35,1,1,.9);
+  let wait=0;
+  while(t.get().gameState!==8&&wait++<480)t.step();
+  assert.equal(t.get().gameState,8,'back-to-back gutters must trigger the gag');
+  const original=t.get().pins, seq=t.get().moonSequence, rolled=t.get().rolls.length;
+  assert.equal(rolled,2);assert.equal(seq.elapsed,0);
+  assert.equal(seq.turnIn,12);assert.equal(seq.hold,96);assert.equal(seq.turnOut,12);assert.equal(seq.total,120);
+  assert.equal(t.get().pinsetter.active,false);assert.equal(t.get().ball.active,false);
+  assert.equal(h.nodes.get('actionBtn').disabled,true);
+  t.step(seq.turnIn);
+  assert.equal(t.get().moonSequence.phase,'hold');
+  assert.ok(original.every(p=>p.gag==='moon'&&!p.facingSanta&&p.pantsDown));
+  h.draw();
+  // Pause and resume via the menu; don't let an invisible timer run while paused.
+  const at=t.get().moonSequence.elapsed;
+  h.click('menuBtn');t.step(120);assert.equal(t.get().moonSequence.elapsed,at);
+  h.click('menuBtn');
+  h.document.hidden=true;t.step(90);assert.equal(t.get().moonSequence.elapsed,at);
+  h.document.hidden=false;
+  t.step(seq.hold-1);h.draw();
+  assert.equal(t.get().moonSequence.phase,'hold');
+  assert.ok(original.every(p=>p.gag==='moon'&&!p.facingSanta));
+  assert.equal(t.get().pinsetter.active,false);assert.equal(t.get().pins,original);
+  t.step();assert.equal(t.get().moonSequence.phase,'turn-out');
+  assert.equal(t.get().pinsetter.active,false);
+  t.step(seq.turnOut-1);assert.equal(t.get().pinsetter.active,false);
+  t.step();assert.equal(t.get().moonSequence,null);
+  assert.equal(t.get().gameState,6);assert.equal(t.get().pinsetter.active,true);
+  assert.equal(t.get().pinsetter.timer,0,'rack service begins only after the full gag');
+  assert.equal(t.get().rolls.length,rolled,'no re-scoring on the deferred continuation');
+  assert.ok(original.every(p=>p.gag!=='moon'&&p.facingSanta&&!p.pantsDown));
+  finish(h);assert.equal(standing(t),10);
+
+  // Manual test can interrupt aim without resetting its state. Controls are
+  // locked during the pose and no held input leaks into the resumed shot.
+  const p=makeHarness(390,647,2),pt=p.t;
+  p.click('btnSplashSandbox');p.click('actionBtn');
+  pt.setShot(.24,-.21,.36,.74);
+  p.sandbox('moon');assert.equal(pt.get().gameState,8);
+  const before=pt.get();
+  p.window.fire('keydown',{code:'KeyD'});p.window.fire('keydown',{code:'Space'});
+  pt.step(12);p.draw();assert.equal(pt.get().holdDir,0);
+  pt.step(108);assert.equal(pt.get().gameState,1);
+  for(const k of ['santaX','aimVal','spinVal','powerVal'])assert.equal(pt.get()[k],before[k]);
+  // Queue a manual Rack click, rather than instantly cutting off the gag.
+  p.sandbox('moon');pt.step(40);
+  const old=pt.get().pins;
+  p.sandbox('rack');p.sandbox('rack');assert.equal(pt.get().moonSequence.next.kind,'practice-reset');
+  assert.equal(p.nodes.get('meterLabel').textContent,'Rack queued');
+  pt.step(79);assert.equal(pt.get().pins,old);assert.equal(pt.get().gameState,8);
+  pt.step();assert.equal(pt.get().moonSequence,null);assert.notEqual(pt.get().pins,old);
+  assert.equal(pt.get().gameState,0);assert.equal(standing(pt),10);
+  pt.get().gameSettings.crudeness='tame';
+  p.sandbox('moon');pt.step(12);p.draw();
+  assert.ok(pt.get().moonSequence.covered);
+  assert.ok(pt.get().pins.every(pin=>pin.gag==='moon'&&!pin.pantsDown));
+  // A deliberate Restart Match is a cancellation, not a stale delayed reset.
+  p.click('menuBtn');p.click('btnNew');
+  assert.equal(pt.get().moonSequence,null);assert.equal(pt.get().gameState,0);
+  const restarted=pt.get().pins;pt.step(121);
+  assert.equal(pt.get().pins,restarted);assert.equal(pt.get().pinsetter.active,false);
+  console.log('PASS: 96 held frames before rack service, 120 total, pause/resume, one score, manual queue, covered mode, restart');
+}
+
 function snapshots(dir){
   const {createCanvas}=require('@napi-rs/canvas');
   fs.mkdirSync(dir,{recursive:true});
@@ -298,12 +378,41 @@ function snapshots(dir){
     finish(sim);
     sim.click('menuBtn');sim.click('btnMainMenu');sim.click('btnSplashSandbox');
     sim.sandbox('bear');t.step(70);sim.draw();fs.writeFileSync(path.join(dir,tag+'-bear.png'),sim.canvas.toBuffer('image/png'));
-    sim.sandbox('moon');t.step(24);sim.draw();fs.writeFileSync(path.join(dir,tag+'-spin.png'),sim.canvas.toBuffer('image/png'));
+    sim.sandbox('moon');t.step(24);sim.draw();fs.writeFileSync(path.join(dir,tag+'-moon-hold.png'),sim.canvas.toBuffer('image/png'));
+    finish(sim);
+    if(tag==='phone'){
+      t.get().gameSettings.crudeness='tame';sim.sandbox('moon');t.step(24);sim.draw();
+      fs.writeFileSync(path.join(dir,tag+'-covered-moon.png'),sim.canvas.toBuffer('image/png'));
+      finish(sim);t.get().gameSettings.crudeness='classic';
+    }
     t.forcePartial();t.step(60);sim.draw();fs.writeFileSync(path.join(dir,tag+'-rack.png'),sim.canvas.toBuffer('image/png'));
   }
   console.log('Canvas-only snapshots rendered to '+dir);
 }
+function moonFrames(dir) {
+  const {createCanvas}=require('@napi-rs/canvas');
+  fs.mkdirSync(dir,{recursive:true});
+  const sim=makeHarness(390,647,2,createCanvas),t=sim.t;
+  sim.click('btnSplashPlay');
+  shot(sim,1.35,1,1,.9);finish(sim);
+  shot(sim,1.35,1,1,.9);
+  let wait=0;while(t.get().gameState!==8&&wait++<480)t.step();
+  assert.equal(t.get().gameState,8);
+  const out=createCanvas(450,380),g=out.getContext('2d'),v=t.get().vpPin;
+  for(let i=0;i<=150;i+=3){
+    if(i)t.step(3);
+    sim.draw();
+    g.clearRect(0,0,out.width,out.height);
+    g.drawImage(sim.canvas,v.x*2,v.y*2,v.w*2,v.h*2,0,0,out.width,out.height);
+    fs.writeFileSync(path.join(dir,'moon-'+String(i).padStart(3,'0')+'.png'),out.toBuffer('image/png'));
+  }
+  console.log('Mooning demo frames, one frame per 3 fixed steps: '+dir);
+}
+
 testLogic();
 testSpritePoses();
+testMoonTiming();
 const i=process.argv.indexOf('--render-dir');
 if(i!==-1)snapshots(process.argv[i+1]);
+const moonFramesIndex=process.argv.indexOf('--moon-frames-dir');
+if(moonFramesIndex!==-1)moonFrames(process.argv[moonFramesIndex+1]);
