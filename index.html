@@ -6,7 +6,7 @@
   <title>North Pole Strike! — Winter Arcade</title>
   <meta name="theme-color" content="#142f36" />
   <link rel="icon" href="assets/lane-mark.svg" type="image/svg+xml" />
-  <link rel="stylesheet" href="styles.css?v=clubhouse01" />
+  <link rel="stylesheet" href="styles.css?v=audio01" />
 
 </head>
 <body>
@@ -151,31 +151,65 @@
         <div><span class="eyebrow">LANTERN LODGE / SOUND DESK</span><h2>Audio lab</h2></div>
         <button id="closeWavBtn" class="close-btn" type="button">Close</button>
       </div>
-      <div class="mixer-box">
+      <div class="sounddesk-now">
+        <div class="sounddesk-meter" aria-hidden="true"><i></i><i></i><i></i><i></i><i></i></div>
+        <div><small id="soundtrackMeta">LANTERN LODGE JUKEBOX · 108 BPM</small><strong id="soundtrackTitle">Last Call at the North Pole</strong><span id="audioStatus" role="status">Tap a control to enable sound</span></div>
+      </div>
+      <div class="mixer-box" aria-label="Sound mixer">
         <div class="mixer-row">
-          <span>Master</span>
+          <label for="volMaster">Master</label>
           <input id="volMaster" aria-label="Master volume" type="range" min="0" max="100" value="85" />
           <span id="volMasterVal" class="mixer-val">85%</span>
         </div>
         <div class="mixer-row">
-          <span>SFX</span>
+          <label for="volSfx">Foley / SFX</label>
           <input id="volSfx" aria-label="Sound effects volume" type="range" min="0" max="100" value="90" />
           <span id="volSfxVal" class="mixer-val">90%</span>
         </div>
         <div class="mixer-row">
-          <span>Music</span>
-          <input id="volMusic" aria-label="Music volume" type="range" min="0" max="100" value="55" />
-          <span id="volMusicVal" class="mixer-val">55%</span>
+          <label for="volMusic">Jukebox</label>
+          <input id="volMusic" aria-label="Music volume" type="range" min="0" max="100" value="42" />
+          <span id="volMusicVal" class="mixer-val">42%</span>
+        </div>
+        <div class="mixer-row">
+          <label for="volVoice">Dialogue</label>
+          <input id="volVoice" aria-label="Dialogue volume" type="range" min="0" max="100" value="83" />
+          <span id="volVoiceVal" class="mixer-val">83%</span>
+        </div>
+        <div class="mixer-row">
+          <label for="volAmbience">Atmosphere</label>
+          <input id="volAmbience" aria-label="Atmosphere volume" type="range" min="0" max="100" value="32" />
+          <span id="volAmbienceVal" class="mixer-val">32%</span>
         </div>
         <div class="mixer-footer">
-          <button id="btnVoiceToggle" class="wav-btn test" type="button">🗣️ Retro Voice: ON</button>
-          <button id="btnResetWavs" class="wav-btn clear" type="button">Reset All WAVs</button>
+          <button id="btnLabSfx" class="wav-btn test" type="button" aria-pressed="true">SFX: ON</button>
+          <button id="btnLabMusic" class="wav-btn test" type="button" aria-pressed="true">Music: ON</button>
+          <button id="btnVoiceToggle" class="wav-btn test" type="button" aria-pressed="true">Dialogue: ON</button>
+          <button id="btnAmbienceToggle" class="wav-btn test" type="button" aria-pressed="true">Atmosphere: ON</button>
         </div>
       </div>
-      <p style="margin:0 0 10px; font-size:11px; color:#94a3b8;">
-        Load one or more <code>.wav</code> (or <code>.mp3/.ogg</code>) clips from your phone or PC for any slot below. Multiple clips in a slot play at random. Empty slots use the built-in layered retro synth!
-      </p>
+      <section class="sounddesk-section">
+        <div class="sounddesk-heading"><div><span class="eyebrow">AUDITION PADS</span><h3>Hear the night shift.</h3></div>
+          <button id="btnAudioStop" class="wav-btn clear" type="button">■ Stop preview</button></div>
+        <div class="sound-pad-grid">
+          <button id="btnPreviewRoll" class="sound-pad" type="button"><span aria-hidden="true">◉</span><strong>Lane grain</strong><small>Release → gutter</small></button>
+          <button id="btnPreviewImpact" class="sound-pad" type="button"><span aria-hidden="true">◆</span><strong>Pin clatter</strong><small>Wood &amp; yelps</small></button>
+          <button id="btnPreviewElf" class="sound-pad" type="button"><span aria-hidden="true">♟</span><strong>Elf heckle</strong><small>Tipsy crew</small></button>
+          <button id="btnPreviewSanta" class="sound-pad" type="button"><span aria-hidden="true">★</span><strong>Santa</strong><small>Boss speaks</small></button>
+          <button id="btnPreviewRadio" class="sound-pad" type="button"><span aria-hidden="true">◌</span><strong>Lodge radio</strong><small>Fake sponsor</small></button>
+          <button id="btnPreviewBear" class="sound-pad" type="button"><span aria-hidden="true">◇</span><strong>Bear cleanup</strong><small>Paws &amp; chomp</small></button>
+          <button id="btnPreviewPranks" class="sound-pad" type="button"><span aria-hidden="true">!</span><strong>Bad manners</strong><small>Mode-aware gags</small></button>
+          <button id="btnPreviewStrike" class="sound-pad" type="button"><span aria-hidden="true">⚡</span><strong>Strike sting</strong><small>Result jingle</small></button>
+          <button id="btnPreviewMusic" class="sound-pad" type="button"><span aria-hidden="true">♫</span><strong>Jukebox</strong><small>Restart theme</small></button>
+        </div>
+        <p class="sounddesk-note">The pads never change your score or resume a paused match. Your current sound and attitude settings apply. Dialogue gently lowers the music while someone talks.</p>
+      </section>
+      <section class="sounddesk-section wav-library">
+        <div class="sounddesk-heading"><div><span class="eyebrow">SESSION / SAMPLER</span><h3>Custom audio</h3></div><button id="btnResetWavs" class="wav-btn clear" type="button">Restore originals</button></div>
+        <p class="sounddesk-note">Load local WAV, MP3 or supported audio clips. Up to 6 per slot, 16 MB per file; one-shot effects up to 18 seconds, music up to 3 minutes; 40 MB total decoded audio. Clips stay in memory for this session only. No uploads.</p>
+        <p id="wavImportStatus" class="sounddesk-note sounddesk-import" role="status"></p>
       <div id="wavSlotsContainer"></div>
+      </section>
     </div>
   </div>
 
@@ -187,7 +221,7 @@
         <button id="closeSettingsBtn" class="close-btn" type="button">Back</button>
       </div>
       <section class="setting-section">
-        <div class="setting-heading"><h3>Sound mix</h3><small>Adjust the full mixer in Audio lab.</small></div>
+        <div class="setting-heading"><h3>Sound mix</h3><small>Dialogue, atmosphere and audition pads in Audio lab.</small></div>
         <div class="setting-sound">
           <button id="optMusicBtn" class="opt-pill active" type="button" aria-pressed="true">Music: ON</button>
           <button id="optSfxBtn" class="opt-pill active" type="button" aria-pressed="true">SFX: ON</button>
@@ -258,12 +292,22 @@
           </aside>
         </section>
       </div>
-      <footer class="lobby-footer"><span><i></i> OFFLINE ARCADE · NO REAL ADS</span><span>EB PHYS / CLUBHOUSE 01</span></footer>
+      <footer class="lobby-footer"><span><i></i> OFFLINE ARCADE · NO REAL ADS</span><button id="btnLodgeAudio" class="lodge-audio-toggle" type="button" aria-pressed="false">♫ Enable sound</button><span>EB AUDIO / 01</span></footer>
     </div>
   </div>
 
-  <script src="lodge.js?v=clubhouse01" defer></script>
-  <script src="graphics.js?v=clubhouse01" defer></script>
-  <script src="game.js?v=clubhouse01" defer></script>
+  <script src="lodge.js?v=audio01" defer></script>
+  <script src="assets/audio/foley.js?v=audio01" defer></script>
+  <script src="assets/audio/rollWood.js?v=audio01" defer></script>
+  <script src="assets/audio/rollGutter.js?v=audio01" defer></script>
+  <script src="assets/audio/lodgeAir.js?v=audio01" defer></script>
+  <script src="assets/audio/musicBed.js?v=audio01" defer></script>
+  <script src="assets/audio/musicLead.js?v=audio01" defer></script>
+  <script src="assets/audio/elf.js?v=audio01" defer></script>
+  <script src="assets/audio/santa.js?v=audio01" defer></script>
+  <script src="assets/audio/radio.js?v=audio01" defer></script>
+  <script src="audio.js?v=audio01" defer></script>
+  <script src="graphics.js?v=audio01" defer></script>
+  <script src="game.js?v=audio01" defer></script>
 </body>
 </html>

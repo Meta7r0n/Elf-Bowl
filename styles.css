@@ -681,3 +681,54 @@ button, canvas { -webkit-user-select: none; user-select: none; }
   *, *::before, *::after { scroll-behavior: auto !important; animation-duration: .01ms !important; transition-duration: .01ms !important; }
   button:active { transform: none !important; }
 }
+
+/* SOUND DESK 01 — a compact control room, not a new gameplay layout. */
+.sounddesk-now {
+  display:flex;align-items:center;gap:13px;padding:12px 14px;margin-bottom:12px;
+  border:1px solid #a99168;border-radius:8px;
+  background:linear-gradient(115deg,#132c32,#293f36);
+}
+.sounddesk-now>div:last-child {display:grid;gap:3px;min-width:0;}
+.sounddesk-now small {font-size:9px;letter-spacing:.15em;font-weight:900;color:var(--gold-light);}
+.sounddesk-now strong {font-size:17px;line-height:1.16;color:var(--ivory);overflow-wrap:anywhere;}
+.sounddesk-now [role=status] {color:var(--muted);font-size:11px;line-height:1.3;}
+.sounddesk-meter {width:47px;height:37px;display:flex;gap:3px;align-items:flex-end;justify-content:center;flex:none;padding:5px;border-radius:5px;background:#0e242a;border:1px solid #658274;}
+.sounddesk-meter i {width:5px;background:linear-gradient(to top,#78ad91,#ecd095);height:35%;border-radius:1px;}
+.sounddesk-meter i:nth-child(2){height:68%;}.sounddesk-meter i:nth-child(3){height:84%;}.sounddesk-meter i:nth-child(4){height:54%;}.sounddesk-meter i:nth-child(5){height:74%;}
+#wavModal .mixer-row {display:grid;grid-template-columns:83px minmax(0,1fr) 37px;min-height:30px;}
+#wavModal .mixer-row input {margin:0;width:100%;touch-action:pan-y;}
+#wavModal .mixer-footer {flex-wrap:wrap;justify-content:flex-start;}
+.sounddesk-section {margin:16px 0 10px;}
+.sounddesk-heading {display:flex;align-items:center;justify-content:space-between;gap:8px;margin-bottom:9px;}
+.sounddesk-heading .eyebrow {font-size:9px;}
+.sounddesk-heading h3 {font-size:17px;margin:3px 0 0;color:var(--ivory);}
+.sound-pad-grid {display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:7px;}
+.sound-pad {
+  appearance:none;display:flex;flex-direction:column;align-items:flex-start;justify-content:center;
+  gap:3px;min-height:76px;padding:8px 9px;background:linear-gradient(140deg,#36584e,#203a3c);
+  border:1px solid #78928199;border-radius:7px;color:var(--ivory);text-align:left;font:inherit;cursor:pointer;
+}
+.sound-pad>span {font-size:15px;line-height:1;color:#e7bc7b;}
+.sound-pad strong {font-size:12px;line-height:1.15;}
+.sound-pad small {font-size:10px;line-height:1.16;color:var(--muted);}
+.sound-pad:hover {border-color:#dfbd85;background:#385a4e;}
+.sound-pad:active {transform:translateY(1px);background:#594d3d;}
+.sounddesk-note {margin:9px 0;font-size:11px;line-height:1.5;color:var(--muted);}
+.sounddesk-import {color:var(--gold-light);}
+.wav-library {border-top:1px solid #71857975;padding-top:12px;}
+.lodge-audio-toggle {
+  font:inherit;font-weight:900;letter-spacing:.08em;border:1px solid #8f9e825e;background:#1a3939;
+  color:var(--gold-light);border-radius:5px;padding:6px 8px;cursor:pointer;white-space:nowrap;
+}
+.lodge-audio-toggle[aria-pressed=true] {border-color:#bda36e;background:#385343;}
+.lodge-audio-toggle:hover{border-color:#e8c386;}
+@media(max-width:400px) {
+  .sound-pad-grid{grid-template-columns:repeat(2,minmax(0,1fr));}
+  #wavModal .mixer-row{grid-template-columns:76px minmax(0,1fr) 35px;gap:7px;}
+  .lobby-footer{gap:5px;}
+  .lodge-audio-toggle{padding:5px 7px;letter-spacing:0;}
+}
+.lodge-audio-toggle {min-height:34px;}
+@media(max-width:375px) {
+  .lobby-footer>span:last-child {display:none;}
+}

@@ -13,6 +13,7 @@ const html = fs.readFileSync(path.join(root,'index.html'),'utf8');
 const source = fs.readFileSync(path.join(root,'game.js'),'utf8');
 const art = fs.readFileSync(path.join(root,'graphics.js'),'utf8');
 const lodge = fs.readFileSync(path.join(root,'lodge.js'),'utf8');
+const audio = fs.readFileSync(path.join(root,'audio.js'),'utf8');
 
 function eventHost() {
   const listeners = new Map();
@@ -48,7 +49,7 @@ function checkedCanvas(w = 1,h = 1) {
   };
   return {width:w,height:h,getContext(){return g}};
 }
-function makeHarness(width,height,dpr=1,factory=checkedCanvas,initialSeed=5271) {
+function makeHarness(width,height,dpr=1,factory=checkedCanvas,initialSeed=5271,audioOptions={}) {
   const rect={width,height,left:0,top:0};
   let document, surfaceCount=0;
   const allSurfaces=[];
@@ -93,8 +94,9 @@ function makeHarness(width,height,dpr=1,factory=checkedCanvas,initialSeed=5271) 
   const canvas=allocate(width*dpr,height*dpr);
   Object.assign(canvas,eventHost(),{style:{},getBoundingClientRect(){return {...rect}},setPointerCapture(){}});
   nodes.set('gameCanvas',canvas);
-  const storage=new Map();
+  const storage=new Map(Object.entries(audioOptions.storage||{}));
   const window={...eventHost(),innerWidth:width,innerHeight:height,devicePixelRatio:dpr,matchMedia(){return motion;}};
+  Object.assign(window,audioOptions.window||{});
   const motion={...eventHost(),matches:false};
   document={...eventHost(),hidden:false,readyState:'complete',activeElement:null,
     getElementById:id=>nodes.get(id)||null,querySelectorAll:sel=>groups.get(sel)||[],
@@ -107,20 +109,21 @@ function makeHarness(width,height,dpr=1,factory=checkedCanvas,initialSeed=5271) 
   const context=vm.createContext({
     Math:math,document,window,navigator:{},console,
     localStorage:{getItem:k=>storage.get(k)||null,setItem:(k,v)=>storage.set(k,v)},
-    performance:{now:()=>0},requestAnimationFrame(){},setTimeout(){},clearTimeout(){},setInterval(){},clearInterval(){}
+    performance:{now:()=>0},requestAnimationFrame(){},setTimeout(){},clearTimeout(){},setInterval(){return 1;},clearInterval(){},atob:globalThis.atob
   });
   // Read-only geometry hooks are injected into the test VM only.
   const artBoot=art.replace("return {draw, invalidate(){cacheKey='';layers=[];}};",
     "return {draw, invalidate(){cacheKey='';layers=[];}, testGeometry:{jawCarryPose,polarBearPose,bearCargoPose,rudePose}};");
   assert.notEqual(artBoot,art,'renderer geometry test hook insertion failed');
   vm.runInContext(lodge,context,{filename:'lodge.js'});
+  vm.runInContext(audio,context,{filename:'audio.js'});
   vm.runInContext(artBoot,context,{filename:'graphics.js'});
   const boot=source.replace("  if (document.readyState === 'complete') initGame();",String.raw`
   globalThis.__test = {
     get:()=>({gameState,gameMode,frameIndex,rollInFrame,rolls,pins,ball,tick,santaX,aimVal,spinVal,
       powerVal,pinsBeforeRoll,holdDir,draggingLane,pinsetter,matchStats,guide:buildShotGuide(),
       vpAlley,vpPin,W,H,inputBlocked:inputBlocked(),pendingScoreSave,ComedyDirector,ElfDirector,BanterDirector,SantaDirector,SponsorDirector,sessionStarted,activeTaunt,reducedMotion,moonSequence,practiceBearDemo,gameSettings}),
-    step:(n=1)=>{for(let i=0;i<n;i++)update();}, draw, resizeCanvas,
+    step:(n=1)=>{for(let i=0;i<n;i++){AudioSys.ctx?.testAdvance?.(1/60);update();}}, draw, resizeCanvas, AudioSys,
     setShot:(x,aim,spin,power)=>{santaX=x;aimVal=aim;spinVal=spin;powerVal=power;},
     scoreFor:(r)=>{const saved=rolls;rolls=Array.from(r);const out={frames:calcUSBCFrames(),total:getTotalScore()};rolls=saved;return out;},
     artGeometry:renderer.testGeometry,

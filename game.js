@@ -121,448 +121,125 @@
   // =========================================================================
   // 2. AUDIO ENGINE + LAYERED SFX + CUSTOM WAV STUDIO (#5)
   // =========================================================================
-  const AUDIO_PREFS_KEY = 'elf_bowling_audio_prefs_v1';
   const WAV_SLOTS = [
-    { key: 'elfLaugh', label: 'Toy voice / Banter' },
-    { key: 'elfHit', label: 'Toy impact / Clatter' },
-    { key: 'gutter', label: 'Gutterball Yell' },
+    { key: 'elfLaugh', label: 'Elf laughter / banter' },
+    { key: 'elfHit', label: 'Bowling impact / clatter' },
+    { key: 'gutter', label: 'Gutterball sting' },
     { key: 'moon', label: 'Mooning prank' },
     { key: 'fart', label: 'Spring misfire' },
-    { key: 'santaGrunt', label: 'Santa Throw Grunt' },
-    { key: 'strike', label: 'Santa Strike / Spare' },
-    { key: 'commentary', label: 'Commentary / Courier' },
-    { key: 'music', label: 'Background Music (Loop)' }
+    { key: 'santaGrunt', label: 'Santa throw grunt' },
+    { key: 'strike', label: 'Strike sting' },
+    { key: 'commentary', label: 'Sponsor radio / commentary' },
+    { key: 'music', label: 'Background music (loop)' }
   ];
+  const AudioSys=window.NorthPoleAudio.create();
+  let wavRevision=0;
+  const wavSlotRevisions={};
+  const customMemory=()=>Object.values(AudioSys.customBuffers).flat().reduce((n,b)=>n+b.length*b.numberOfChannels*4,0);
 
-  const AudioSys = {
-    ctx: null,
-    masterGain: null,
-    sfxGain: null,
-    musicGain: null,
-    sfxOn: true,
-    musicOn: true,
-    voiceOn: true,
-    vols: { master: 0.85, sfx: 0.9, music: 0.55 },
-    musicTimer: null,
-    musicStep: 0,
-    customBuffers: {},
-    customNames: {},
-    customMusicNode: null,
-    rollState: null,
+  // The pre-Sound Desk silent solver advanced its seeded random sequence
+  // once for a domino hit, twice for a direct ball hit. Keep that sequence
+  // for the approved physics profile. The actual audio RNG is now private.
+  function emitPinImpact(big,x=0,speed=.22){
+    if(big)Math.random();
+    Math.random();
+    AudioSys.playPinHit(big,x,speed);
+  }
 
-    loadPrefs() {
-      try {
-        const raw = localStorage.getItem(AUDIO_PREFS_KEY);
-        if (raw) {
-          const p = JSON.parse(raw);
-          if (typeof p.master === 'number') this.vols.master = Math.max(0, Math.min(1, p.master));
-          if (typeof p.sfx === 'number') this.vols.sfx = Math.max(0, Math.min(1, p.sfx));
-          if (typeof p.music === 'number') this.vols.music = Math.max(0, Math.min(1, p.music));
-          if (typeof p.voiceOn === 'boolean') this.voiceOn = p.voiceOn;
-        }
-      } catch (e) {}
-    },
-    savePrefs() {
-      try {
-        localStorage.setItem(AUDIO_PREFS_KEY, JSON.stringify({
-          master: this.vols.master,
-          sfx: this.vols.sfx,
-          music: this.vols.music,
-          voiceOn: this.voiceOn
-        }));
-      } catch (e) {}
-    },
-    applyGains() {
-      if (!this.ctx || !this.masterGain) return;
-      const now = this.ctx.currentTime;
-      this.masterGain.gain.setTargetAtTime(this.vols.master, now, 0.02);
-      this.sfxGain.gain.setTargetAtTime(this.sfxOn ? this.vols.sfx : 0, now, 0.02);
-      this.musicGain.gain.setTargetAtTime(this.musicOn ? this.vols.music : 0, now, 0.02);
-    },
-    init() {
-      if (!this.ctx) {
-        const AC = window.AudioContext || window.webkitAudioContext;
-        if (AC) {
-          this.ctx = new AC();
-          this.masterGain = this.ctx.createGain();
-          this.sfxGain = this.ctx.createGain();
-          this.musicGain = this.ctx.createGain();
-          const comp = this.ctx.createDynamicsCompressor ? this.ctx.createDynamicsCompressor() : null;
-          this.sfxGain.connect(this.masterGain);
-          this.musicGain.connect(this.masterGain);
-          if (comp) {
-            this.masterGain.connect(comp);
-            comp.connect(this.ctx.destination);
-          } else {
-            this.masterGain.connect(this.ctx.destination);
-          }
-          this.applyGains();
-        }
-      }
-      if (this.ctx && this.ctx.state === 'suspended') {
-        this.ctx.resume().catch(() => {});
-      }
-      if (this.musicOn && !this.musicTimer && !this.customMusicNode) {
-        this.startMusic();
-      }
-    },
-    hasCustom(slotKey) {
-      return !!(this.customBuffers[slotKey] && this.customBuffers[slotKey].length);
-    },
-    playCustom(slotKey, vol = 0.85, loop = false) {
-      if (!this.ctx) return false;
-      if (slotKey === 'music' && !this.musicOn) return false;
-      if (slotKey !== 'music' && !this.sfxOn) return false;
-      const arr = this.customBuffers[slotKey];
-      if (!arr || !arr.length) return false;
-      try {
-        const buf = arr[Math.floor(Math.random() * arr.length)];
-        const src = this.ctx.createBufferSource();
-        src.buffer = buf;
-        src.loop = loop;
-        const g = this.ctx.createGain();
-        g.gain.value = vol;
-        src.connect(g);
-        g.connect(slotKey === 'music' ? this.musicGain : this.sfxGain);
-        src.start(0);
-        if (loop && slotKey === 'music') {
-          this.stopCustomMusic();
-          this.customMusicNode = src;
-        }
-        return true;
-      } catch (e) { return false; }
-    },
-    stopCustomMusic() {
-      if (this.customMusicNode) {
-        try { this.customMusicNode.stop(); } catch (e) {}
-        this.customMusicNode = null;
-      }
-    },
-    tone(freq, dur, type = 'triangle', vol = 0.14, delay = 0, slideTo = null, bus = 'sfx') {
-      if (!this.ctx) return;
-      if (bus === 'sfx' && !this.sfxOn) return;
-      if (bus === 'music' && !this.musicOn) return;
-      try {
-        const now = this.ctx.currentTime + delay;
-        const osc = this.ctx.createOscillator();
-        const gain = this.ctx.createGain();
-        osc.type = type;
-        osc.frequency.setValueAtTime(freq, now);
-        if (slideTo) osc.frequency.exponentialRampToValueAtTime(Math.max(20, slideTo), now + dur);
-        gain.gain.setValueAtTime(vol, now);
-        gain.gain.exponentialRampToValueAtTime(0.001, now + dur);
-        osc.connect(gain);
-        gain.connect(bus === 'music' ? this.musicGain : this.sfxGain);
-        osc.start(now);
-        osc.stop(now + dur + 0.02);
-      } catch (e) {}
-    },
-    noise(dur, vol = 0.16, delay = 0, cutoff = 1200, filterType = 'lowpass', q = 1, bus = 'sfx') {
-      if (!this.ctx) return;
-      if (bus === 'sfx' && !this.sfxOn) return;
-      if (bus === 'music' && !this.musicOn) return;
-      try {
-        const now = this.ctx.currentTime + delay;
-        const len = Math.max(1, Math.floor(this.ctx.sampleRate * dur));
-        const buf = this.ctx.createBuffer(1, len, this.ctx.sampleRate);
-        const data = buf.getChannelData(0);
-        for (let i = 0; i < len; i++) data[i] = Math.random() * 2 - 1;
-        const src = this.ctx.createBufferSource();
-        src.buffer = buf;
-        const filt = this.ctx.createBiquadFilter();
-        filt.type = filterType;
-        filt.frequency.setValueAtTime(cutoff, now);
-        filt.Q.value = q;
-        const g = this.ctx.createGain();
-        g.gain.setValueAtTime(vol, now);
-        g.gain.exponentialRampToValueAtTime(0.001, now + dur);
-        src.connect(filt);
-        filt.connect(g);
-        g.connect(bus === 'music' ? this.musicGain : this.sfxGain);
-        src.start(now);
-      } catch (e) {}
-    },
-    startRollSound() {
-      if (!this.sfxOn || !this.ctx) return;
-      this.stopRollSound();
-      try {
-        const sr = this.ctx.sampleRate;
-        const buf = this.ctx.createBuffer(1, sr * 2, sr);
-        const d = buf.getChannelData(0);
-        for (let i = 0; i < d.length; i++) d[i] = Math.random() * 2 - 1;
-        const src = this.ctx.createBufferSource();
-        src.buffer = buf;
-        src.loop = true;
-        const filt = this.ctx.createBiquadFilter();
-        filt.type = 'bandpass';
-        filt.frequency.value = 280;
-        filt.Q.value = 1.4;
-        const rumbleOsc = this.ctx.createOscillator();
-        rumbleOsc.type = 'sine';
-        rumbleOsc.frequency.value = 62;
-        const g = this.ctx.createGain();
-        g.gain.value = 0.001;
-        const oscGain = this.ctx.createGain();
-        oscGain.gain.value = 0.25;
-        src.connect(filt);
-        filt.connect(g);
-        rumbleOsc.connect(oscGain);
-        oscGain.connect(g);
-        g.connect(this.sfxGain);
-        src.start();
-        rumbleOsc.start();
-        this.rollState = { src, filt, rumbleOsc, g };
-      } catch (e) {}
-    },
-    updateRollSound(speed, inGutter) {
-      if (!this.rollState || !this.ctx) return;
-      const now = this.ctx.currentTime;
-      const norm = Math.min(1, Math.max(0, speed / 0.52));
-      const targetFreq = inGutter ? 140 : (210 + norm * 360);
-      const targetGain = this.sfxOn ? (inGutter ? 0.08 : 0.04 + norm * 0.14) : 0;
-      this.rollState.filt.frequency.setTargetAtTime(targetFreq, now, 0.05);
-      this.rollState.rumbleOsc.frequency.setTargetAtTime(inGutter ? 46 : 56 + norm * 28, now, 0.05);
-      this.rollState.g.gain.setTargetAtTime(targetGain, now, 0.05);
-    },
-    stopRollSound() {
-      if (!this.rollState) return;
-      try {
-        const { src, rumbleOsc, g } = this.rollState;
-        if (this.ctx) g.gain.setTargetAtTime(0.0001, this.ctx.currentTime, 0.03);
-        setTimeout(() => { try { src.stop(); rumbleOsc.stop(); } catch (e) {} }, 90);
-      } catch (e) {}
-      this.rollState = null;
-    },
-    speak(text, isSanta = false) {
-      if (!this.voiceOn || !this.sfxOn) return;
-      if (typeof window === 'undefined' || !('speechSynthesis' in window)) return;
-      try {
-        const clean = String(text).replace(/[*!]+/g, '').trim();
-        if (!clean) return;
-        window.speechSynthesis.cancel();
-        const u = new SpeechSynthesisUtterance(clean);
-        u.pitch = isSanta ? 0.62 : 1.65;
-        u.rate = isSanta ? 0.95 : 1.18;
-        u.volume = Math.min(1, this.vols.master * this.vols.sfx);
-        window.speechSynthesis.speak(u);
-      } catch (e) {}
-    },
-    startMusic() {
-      if (!this.musicOn || !this.ctx) return;
-      if (this.playCustom('music', 0.65, true)) return;
-      if (this.musicTimer) return;
-      const melody = [
-        330, 330, 330, 0, 330, 330, 330, 0, 330, 392, 262, 294, 330, 0, 0, 0,
-        349, 349, 349, 349, 349, 330, 330, 330, 330, 294, 294, 330, 294, 0, 392, 0
-      ];
-      const bass = [
-        131, 0, 196, 0, 131, 0, 196, 0, 131, 0, 196, 0, 131, 0, 196, 0,
-        175, 0, 131, 0, 131, 0, 196, 0, 147, 0, 196, 0, 196, 0, 147, 0
-      ];
-      this.musicTimer = setInterval(() => {
-        if (!this.musicOn || !this.ctx || this.ctx.state !== 'running') return;
-        const idx = this.musicStep % melody.length;
-        const f = melody[idx];
-        const b = bass[idx];
-        this.musicStep++;
-        if (f > 0) this.tone(f, 0.19, 'triangle', 0.075, 0, null, 'music');
-        if (b > 0) this.tone(b, 0.21, 'sine', 0.06, 0, null, 'music');
-        if (idx % 2 === 1) this.noise(0.04, 0.025, 0, 5200, 'highpass', 1, 'music');
-      }, 235);
-    },
-    stopMusic() {
-      if (this.musicTimer) { clearInterval(this.musicTimer); this.musicTimer = null; }
-      this.stopCustomMusic();
-    },
-    playThrow() {
-      if (this.playCustom('santaGrunt', 0.85)) return;
-      this.tone(165, 0.18, 'sawtooth', 0.13, 0, 92);
-      this.noise(0.16, 0.12, 0.02, 750);
-    },
-    playPinHit(big = false) {
-      if (big && Math.random() < 0.45 && this.playCustom('elfHit', 0.85)) return;
-      const pitchJitter = 0.88 + Math.random() * 0.28;
-      this.noise(0.09, big ? 0.24 : 0.14, 0, 2200 * pitchJitter, 'bandpass', 2.2);
-      this.tone(660 * pitchJitter, 0.09, 'triangle', big ? 0.16 : 0.1, 0, 260);
-      this.tone(1140 * pitchJitter, 0.07, 'sine', big ? 0.1 : 0.06, 0.025, 420);
-      this.noise(0.06, 0.09, 0.06, 1700, 'bandpass', 1.8);
-      if (big) this.tone(760 * pitchJitter, 0.14, 'triangle', 0.11, 0.03, 1280);
-    },
-    playCrowdCheer(big = true) {
-      if (!this.sfxOn || !this.ctx) return;
-      this.noise(big ? 0.95 : 0.55, big ? 0.16 : 0.1, 0.05, 1100, 'bandpass', 0.9);
-      this.noise(big ? 0.85 : 0.45, big ? 0.12 : 0.07, 0.12, 2400, 'bandpass', 1.1);
-      if (big) {
-        [523, 659, 784, 1046].forEach((n, i) => this.tone(n, 0.24, 'triangle', 0.11, 0.06 + i * 0.07));
-      }
-    },
-    playCrowdGroan() {
-      if (!this.sfxOn || !this.ctx) return;
-      this.noise(0.65, 0.12, 0.04, 520, 'bandpass', 1.6);
-      this.tone(240, 0.24, 'sawtooth', 0.09, 0.04, 175);
-      this.tone(175, 0.34, 'sawtooth', 0.09, 0.24, 118);
-    },
-    playStrike() {
-      if (!this.playCustom('strike', 0.9)) {
-        [523, 659, 784, 1046].forEach((n, i) => this.tone(n, 0.22, 'square', 0.12, i * 0.08));
-      }
-      this.playCrowdCheer(true);
-    },
-    playSantaReaction(kind) {
-      // Lower comic-register voice stabs; no interruption on every strike.
-      if(kind==='cheer'){
-        [112,129,101].forEach((f,i)=>this.tone(f,.13,'triangle',.13,i*.145,f*.73));
-      }else if(kind==='moon'){
-        this.tone(155,.19,'triangle',.14,0,84);
-      }else{
-        this.tone(104,.24,'sawtooth',.07,0,70);
-        this.tone(89,.13,'triangle',.10,.17,58);
-      }
-    },
-    playMenuTap() {
-      if(!this.ctx||!this.sfxOn)return;
-      this.tone(392,.045,'triangle',.055,0,520);
-      this.tone(587,.040,'sine',.035,.025,660);
-    },
-    playGutter() {
-      if (!this.playCustom('gutter', 0.9)) {
-        this.tone(320, 0.24, 'sawtooth', 0.12, 0, 140);
-        this.tone(240, 0.34, 'sawtooth', 0.12, 0.18, 95);
-      }
-      this.playCrowdGroan();
-    },
-    playMoon() {
-      if (this.playCustom('moon', 0.9)) return;
-      this.tone(360, 0.08, 'square', 0.12, 0, 520);
-      this.tone(290, 0.09, 'square', 0.12, 0.14, 440);
-      this.noise(0.08, 0.18, 0.12, 2200);
-    },
-    playFart() {
-      if (this.playCustom('fart', 0.9)) return;
-      this.tone(115, 0.38, 'sawtooth', 0.19, 0, 48);
-      this.noise(0.34, 0.2, 0.02, 420);
-    },
-    playBelch() {
-      this.tone(154,.29,'sawtooth',.13,0,82);
-      this.tone(85,.18,'triangle',.12,.15,48);
-      this.noise(.22,.10,.04,620,'lowpass');
-    },
-    playRaspberry() {
-      this.tone(175,.23,'sawtooth',.11,0,105);
-      this.noise(.20,.09,.025,2300,'bandpass',1.8);
-    },
-    playChomp() {
-      this.noise(.075,.16,0,1400,'bandpass',2);
-      this.tone(112,.14,'triangle',.15,.025,58);
-    },
-    playClank() {
-      this.noise(0.09, 0.16, 0, 2600, 'bandpass', 2.4);
-      this.tone(240, 0.1, 'square', 0.09, 0, 150);
-    },
-    playPop() {
-      this.tone(220, 0.09, 'sine', 0.18, 0, 880);
-      this.noise(0.06, 0.15, 0.04, 3000, 'bandpass', 1.8);
-    },
-    playBonk() {
-      this.tone(260, 0.16, 'triangle', 0.22, 0, 85);
-      this.tone(520, 0.12, 'sine', 0.14, 0.06, 390);
-    },
-    playSquish() {
-      this.noise(0.14, 0.18, 0, 900);
-      this.tone(320, 0.15, 'sawtooth', 0.12, 0, 90);
-    },
-    playRoar() {
-      if (this.playCustom('commentary', 0.9)) return;
-      this.tone(120, 0.55, 'sawtooth', 0.2, 0, 62);
-      this.noise(0.5, 0.2, 0.04, 580);
-    },
-    playTaunt() {
-      if (this.playCustom('elfLaugh', 0.8)) return;
-      this.tone(620, 0.08, 'triangle', 0.09, 0, 760);
-      this.tone(720, 0.08, 'triangle', 0.09, 0.09, 640);
+  function syncSoundDesk(){
+    const status=document.getElementById('audioStatus');
+    if(status)status.textContent=AudioSys.status();
+    const tracks=AudioSys.customNames.music||[],title=document.getElementById('soundtrackTitle'),meta=document.getElementById('soundtrackMeta');
+    if(title)title.textContent=tracks.length===1?tracks[0]:tracks.length>1?`${tracks.length} local tracks`:'Last Call at the North Pole';
+    if(meta)meta.textContent=tracks.length?'CUSTOM JUKEBOX / SESSION':'LANTERN LODGE JUKEBOX · 108 BPM';
+    for(const [id,label,on] of [
+      ['btnLabSfx','SFX',AudioSys.sfxOn],['btnLabMusic','Music',AudioSys.musicOn],
+      ['btnVoiceToggle','Dialogue',AudioSys.voiceOn],['btnAmbienceToggle','Atmosphere',AudioSys.ambienceOn]
+    ]){
+      const button=document.getElementById(id);
+      if(!button)continue;
+      button.textContent=`${label}: ${on?'ON':'OFF'}`;
+      button.setAttribute('aria-pressed',String(on));
+      button.className='wav-btn '+(on?'test':'clear');
     }
-  };
-  AudioSys.loadPrefs();
+    const enable=document.getElementById('btnLodgeAudio');
+    if(enable){
+      const running=AudioSys.ctx?.state==='running';
+      enable.textContent=running?`♫ Sound: ${AudioSys.musicOn||AudioSys.sfxOn?'ON':'OFF'}`:'♫ Enable sound';
+      enable.setAttribute('aria-pressed',String(!!running&&(AudioSys.musicOn||AudioSys.sfxOn)));
+    }
+  }
+  AudioSys.onStatus=syncSoundDesk;
+  function auditionOptions(){
+    return {mode:gameSettings.crudeness,sponsor:SponsorDirector.currentMenu()};
+  }
 
   function renderWavStudio() {
-    const vm = document.getElementById('volMaster');
-    const vs = document.getElementById('volSfx');
-    const vmu = document.getElementById('volMusic');
-    const vBtn = document.getElementById('btnVoiceToggle');
-    if (vm) { vm.value = Math.round(AudioSys.vols.master * 100); document.getElementById('volMasterVal').textContent = `${vm.value}%`; }
-    if (vs) { vs.value = Math.round(AudioSys.vols.sfx * 100); document.getElementById('volSfxVal').textContent = `${vs.value}%`; }
-    if (vmu) { vmu.value = Math.round(AudioSys.vols.music * 100); document.getElementById('volMusicVal').textContent = `${vmu.value}%`; }
-    if (vBtn) {
-      vBtn.textContent = `🗣️ Retro Voice: ${AudioSys.voiceOn ? 'ON' : 'OFF'}`;
-      vBtn.className = 'wav-btn ' + (AudioSys.voiceOn ? 'test' : 'clear');
+    const controls={master:'Master',sfx:'Sfx',music:'Music',voice:'Voice',ambience:'Ambience'};
+    for(const [key,suffix] of Object.entries(controls)){
+      const input=document.getElementById('vol'+suffix);
+      input.value=Math.round(AudioSys.vols[key]*100);
+      document.getElementById('vol'+suffix+'Val').textContent=`${input.value}%`;
     }
-
-    const container = document.getElementById('wavSlotsContainer');
-    container.innerHTML = '';
-    WAV_SLOTS.forEach(slot => {
-      const names = AudioSys.customNames[slot.key] || [];
-      const row = document.createElement('div');
-      row.className = 'wav-slot';
-      row.innerHTML = `
-        <div class="wav-info">
-          <div class="wav-title">${slot.label}</div>
-          <div class="wav-sub"></div>
-        </div>
+    syncSoundDesk();
+    const container=document.getElementById('wavSlotsContainer');
+    container.innerHTML='';
+    WAV_SLOTS.forEach(slot=>{
+      const names=AudioSys.customNames[slot.key]||[],row=document.createElement('div');
+      row.className='wav-slot';
+      row.innerHTML=`
+        <div class="wav-info"><div class="wav-title">${slot.label}</div><div class="wav-sub"></div></div>
         <div class="wav-actions">
           <label class="wav-btn">Load<input type="file" accept="audio/*" multiple style="display:none" /></label>
           <button class="wav-btn test" type="button">Test</button>
-          <button class="wav-btn clear" type="button">✕</button>
-        </div>
-      `;
-      row.querySelector('.wav-sub').textContent = names.length ? `${names.length} file(s): ${names.join(', ')}` : 'Built-in retro synth';
-      const input = row.querySelector('input');
-      input.addEventListener('change', async (e) => {
+          <button class="wav-btn clear" type="button" aria-label="Clear this audio slot">×</button>
+        </div>`;
+      const detail=row.querySelector('.wav-sub');
+      detail.textContent=names.length?`${names.length} file(s): ${names.join(', ')}`:'Original lodge sound bank';
+      const input=row.querySelector('input');
+      input.addEventListener('change',async e=>{
         AudioSys.init();
-        const files = Array.from(e.target.files || []);
-        if (!files.length || !AudioSys.ctx) return;
-        const decoded = [];
-        const fileNames = [];
-        for (const f of files) {
-          try {
-            const ab = await f.arrayBuffer();
-            const buf = await AudioSys.ctx.decodeAudioData(ab.slice(0));
-            decoded.push(buf);
-            fileNames.push(f.name);
-          } catch (err) {}
+        const files=Array.from(e.target.files||[]);
+        if(!files.length||!AudioSys.ctx)return;
+        const revision=wavRevision,slotRevision=wavSlotRevisions[slot.key]||0;
+        const decoded=[],fileNames=[];
+        const free=Math.max(0,6-(AudioSys.customBuffers[slot.key]||[]).length);
+        let memory=customMemory();
+        for(const f of files.slice(0,free)){
+          try{
+            if(f.size>16*1024*1024)continue;
+            const buf=await AudioSys.decodeAudioData(await f.arrayBuffer());
+            if(!Number.isFinite(buf.duration)||buf.duration<=0||buf.duration>(slot.key==='music'?180:18)||buf.numberOfChannels>2)continue;
+            const size=buf.length*buf.numberOfChannels*4;
+            if(memory+size>40*1024*1024)continue;
+            memory+=size;decoded.push(buf);fileNames.push(f.name);
+          }catch(_){}
         }
-        if (decoded.length) {
-          AudioSys.customBuffers[slot.key] = (AudioSys.customBuffers[slot.key] || []).concat(decoded);
-          AudioSys.customNames[slot.key] = (AudioSys.customNames[slot.key] || []).concat(fileNames);
-          if (slot.key === 'music' && AudioSys.musicOn) {
-            AudioSys.stopMusic();
-            AudioSys.startMusic();
-          }
+        if(revision!==wavRevision||slotRevision!==(wavSlotRevisions[slot.key]||0))return;
+        // Recheck the budget when the asynchronous decode finishes: another
+        // slot may have loaded audio while this file picker was open.
+        const buffers=(AudioSys.customBuffers[slot.key]||[]).slice(),names=(AudioSys.customNames[slot.key]||[]).slice();
+        let loaded=0;memory=customMemory();
+        for(let i=0;i<decoded.length&&buffers.length<6;i++){
+          const buf=decoded[i],size=buf.length*buf.numberOfChannels*4;
+          if(memory+size>40*1024*1024)continue;
+          memory+=size;buffers.push(buf);names.push(fileNames[i]);loaded++;
+        }
+        if(loaded){
+          AudioSys.customBuffers[slot.key]=buffers;AudioSys.customNames[slot.key]=names;
+          if(slot.key==='music'){AudioSys.stopMusic();AudioSys.startMusic();}
           renderWavStudio();
         }
+        document.getElementById('wavImportStatus').textContent=loaded===files.length?
+          `Loaded ${loaded} local clip(s).`:
+          `Loaded ${loaded} of ${files.length}. Files can be unsupported or over the session limits.`;
       });
-      row.querySelector('.test').addEventListener('click', () => {
-        AudioSys.init();
-        if (slot.key === 'music') {
-          AudioSys.stopMusic();
-          AudioSys.startMusic();
-        } else if (!AudioSys.playCustom(slot.key, 0.9)) {
-          if (slot.key === 'elfLaugh') AudioSys.playTaunt();
-          else if (slot.key === 'elfHit') AudioSys.playPinHit(true);
-          else if (slot.key === 'gutter') AudioSys.playGutter();
-          else if (slot.key === 'moon') AudioSys.playMoon();
-          else if (slot.key === 'fart') AudioSys.playFart();
-          else if (slot.key === 'santaGrunt') AudioSys.playThrow();
-          else if (slot.key === 'strike') AudioSys.playStrike();
-          else AudioSys.playRoar();
-        }
+      row.querySelector('.test').addEventListener('click',()=>{
+        AudioSys.audition('slot',{...auditionOptions(),slot:slot.key});
       });
-      row.querySelector('.clear').addEventListener('click', () => {
-        delete AudioSys.customBuffers[slot.key];
-        delete AudioSys.customNames[slot.key];
-        if (slot.key === 'music') {
-          AudioSys.stopMusic();
-          if (AudioSys.musicOn) AudioSys.startMusic();
-        }
+      row.querySelector('.clear').addEventListener('click',()=>{
+        wavSlotRevisions[slot.key]=(wavSlotRevisions[slot.key]||0)+1;
+        AudioSys.stopPreview();AudioSys.clearCustom(slot.key);
         renderWavStudio();
       });
       container.appendChild(row);
@@ -801,10 +478,9 @@
       crude:options.crude===true||(!text&&gameSettings.crudeness!=='tame')
     };
     tauntCooldown = 280;
-    AudioSys.playTaunt();
-    if (force && options.speak!==false && !AudioSys.hasCustom('elfLaugh')) {
-      AudioSys.speak(activeTaunt.text, false);
-    }
+    const spoke=options.speak!==false&&!AudioSys.hasCustom('elfLaugh')&&
+      AudioSys.speak(activeTaunt.text,false,{priority:force?3:1,idle:!force,pinId:speaker.id,pan:AudioSys.pan(speaker.x)});
+    if(!spoke&&options.sound!==false&&!AudioSys.voiceBusy())AudioSys.playTaunt(speaker.x);
   }
 
   function spawnParticles(x, y, z, color, count = 10) {
@@ -950,9 +626,14 @@
         e.t++;
         if (e.type === 'rudolph') {
           e.x += 0.0030;
+          // Cue the bell pass as Rudolph becomes visible. At most one
+          // low-priority ad per flight; never speak over a rolling ball.
+          if(e.t===84||e.t===220||e.t===410)AudioSys.playBells(e.x*2-1);
+          if(e.t===84&&gameState<=STATE.POWER)AudioSys.playSponsor(e.sponsor,e.x*2-1);
           if (e.x > 1.69) this.skyEvent = null;
         } else if (e.type === 'sleigh') {
           e.x -= 0.0028;
+          if(e.t===78||e.t===260)AudioSys.playBells(e.x*2-1);
           if (e.x < -0.35) this.skyEvent = null;
         } else if (e.type === 'toboggan') {
           if (!e.crashed) {
@@ -1052,6 +733,7 @@
       const pin=pool[Math.floor(this.random()*pool.length)];
       const side=pin.homeX===0?(this.random()<.5?-1:1):Math.sign(pin.homeX);
       this.move={kind:'shuffle',pin,side,origin:pin.x,age:0};
+      AudioSys.playMutter(pin.x);
       this.used=true;
       this.shuffleWait=this.gap(CREW_TIMING.shuffleGap,CREW_TIMING.shuffleGapSpread);
       if(gameMode==='sandbox')updateControlsUI();
@@ -1109,6 +791,7 @@
       this.used=true;
       BanterDirector.drop(pin);
       pin.gag='scream';pin.gagTimer=46;
+      AudioSys.playDodge(pin.x);
       return true;
     },
     advance(){
@@ -1146,6 +829,8 @@
       // leaves > .41 units of clearance even from a same-row neighbor.
       pin.x=Math.max(pin.homeX-c.dodgeRange,Math.min(pin.homeX+c.dodgeRange,target));
       pin.movePose={kind:m.kind,side,lean,hop,stride,flail};
+      if((m.kind==='shuffle'&&[13,29,47,68].includes(age))||
+         (m.kind==='dodge'&&[9,22].includes(age)))AudioSys.playFoot(pin.x);
       const end=m.kind==='shuffle'?c.shuffle:m.kind==='landing'?9:c.windup+c.dodgeStep+c.dodgeSettle;
       if(age>=end)this.stop();
     },
@@ -1197,7 +882,7 @@
       if(!cfg){
         // Also clear any older gross-out gag when choosing Gentle mid-game.
         for(const p of pins)if(['fart','barf','bird'].includes(p.gag)){p.gag=null;p.gagTimer=0;}
-        try{window.speechSynthesis?.cancel();}catch(e){}
+        AudioSys.stopDialogue();
       }
     },
     chooseSpeaker(manual){
@@ -1229,11 +914,13 @@
       // A miss gets a definite response; idle gestures need not interrupt
       // an existing scene's speech. Avoid constant shouted announcements.
       triggerTaunt(line,pin.id,context!=='idle',{
-        timer:total-18,fade:18,crude:true,speak:context==='miss'||context==='demo'
+        timer:total-18,fade:18,crude:true,
+        speak:(kind==='bird'||kind==='double-bird')&&(context==='miss'||context==='demo'),
+        sound:kind==='bird'||kind==='double-bird'
       });
-      if(kind==='belch')AudioSys.playBelch();
-      else if(kind==='raspberry')AudioSys.playRaspberry();
-      else if(kind==='gas')AudioSys.playFart();
+      if(kind==='belch')AudioSys.playBelch(pin.x);
+      else if(kind==='raspberry')AudioSys.playRaspberry(pin.x);
+      else if(kind==='gas')AudioSys.playFart(pin.x);
       return true;
     },
     react(){
@@ -1294,7 +981,7 @@
     rng:1,waitRolls:SANTA_TIMING.first,rollsSeen:0,reaction:null,demoIndex:0,
     random(){this.rng=(Math.imul(this.rng,1664525)+1013904223)>>>0;return this.rng/4294967296;},
     gap(base,spread){return base+Math.floor(this.random()*spread);},
-    stop(){this.reaction=null;},
+    stop(){this.reaction=null;AudioSys.stopRole('santa');},
     reset(){
       this.rng=((pins[2]?.wobblePhase||1)*6e8)>>>0;
       this.waitRolls=this.gap(SANTA_TIMING.first,SANTA_TIMING.firstSpread);
@@ -1318,18 +1005,18 @@
     },
     demo(){
       const kinds=['frustrated','retort','cheer','moon','close'];
-      this.start(kinds[this.demoIndex++%kinds.length],true);
+      AudioSys.stopRole('santa');this.start(kinds[this.demoIndex++%kinds.length],true);
     },
     update(){
       const r=this.reaction;
       if(!r)return;
       if(r.mode!==gameSettings.crudeness){this.stop();return;}
-      if(++r.elapsed>=r.total){this.stop();return;}
+      if(++r.elapsed>=r.total){this.reaction=null;return;}
       // Give the elves their line first. If the speech queue is still busy,
       // keep Santa's visible reaction rather than cancel another character.
       if(!r.voiced&&r.elapsed>=SANTA_TIMING.voiceAt){
         if(r.elapsed>SANTA_TIMING.voiceAt+36)r.voiced=true;
-        else if(!window.speechSynthesis?.speaking){r.voiced=true;AudioSys.speak(r.text,true);}
+        else if(!AudioSys.voiceBusy()){r.voiced=true;AudioSys.speak(r.text,true,{priority:4});}
       }
     }
   };
@@ -1424,6 +1111,7 @@
     if (pinsetter.freshRack) {
       // Phase 0: Sweep fallen deck -> Phase 1: Drop fresh rack -> Phase 2: Retract claws
       if (pinsetter.phase === 0) {
+        if(pinsetter.sweepDrop===0)AudioSys.playSweep();
         pinsetter.sweepDrop = Math.min(1, pinsetter.sweepDrop + 0.07);
         if (pinsetter.sweepDrop >= 1) {
           pinsetter.sweepZ += 0.14;
@@ -1473,6 +1161,7 @@
           pinsetter.sweepZ = 15.2;
         }
       } else if (pinsetter.phase === 2) {
+        if(pinsetter.sweepDrop===0)AudioSys.playSweep();
         pinsetter.sweepDrop = Math.min(1, pinsetter.sweepDrop + 0.08);
         if (pinsetter.sweepDrop >= 1) {
           pinsetter.sweepZ += 0.15;
@@ -1705,6 +1394,7 @@
     ElfDirector.beginTurn();
     BanterDirector.beginTurn();
     SantaDirector.stop();
+    AudioSys.stopWorld();
     Object.assign(pinsetter,{active:false,phase:0,timer:0,freshRack:false,clawDrop:0,liftY:0,sweepDrop:0,sweepZ:15.2,decapId:null,decapPopped:false});
     hitStopTimer = 0; shakeTimer = 0; shakeAmp = 0; throwAnim = 0; releaseAge = 0; settleTimer = 0;
     holdDir = 0; draggingLane = false;
@@ -1760,14 +1450,17 @@
     if(gameState<=STATE.POWER)SantaDirector.stop();
     if (gameState === STATE.POSITION) {
       gameState = STATE.AIM;
+      AudioSys.playLock();
       haptic(15);
       updateControlsUI();
     } else if (gameState === STATE.AIM) {
       gameState = STATE.POWER;
+      AudioSys.playLock(true);
       haptic(15);
       updateControlsUI();
     } else if (gameState === STATE.POWER) {
       ElfDirector.freezeForThrow();
+      AudioSys.stopDialogue();
       gameState = STATE.THROWING;
       throwAnim = 0;
       haptic(22);
@@ -1871,7 +1564,7 @@
     const side=Math.abs(normalX)>.035?Math.sign(normalX):(Math.random()<.5?-1:1);
     pin.vtilt=side*(.13+Math.min(.14,speed*.29));
     pin.fallAge=0;pin.fallSide=side;
-    if(audible)AudioSys.playPinHit(cause==='ball');
+    if(audible)emitPinImpact(cause==='ball',pin.x,speed);
   }
 
   function tracePinContacts(body,radius,onImpact) {
@@ -1913,7 +1606,7 @@
         spawnParticles(pin.x,.7,pin.z,'#fef08a',6);
       }else{
         rockPin(pin,nx,impulse);
-        AudioSys.playBonk();
+        AudioSys.playGlance(pin.x);
       }
       // The heavy ball transfers momentum, slowing and deflecting instead
       // of keeping its original speed all the way through ten pins.
@@ -1935,7 +1628,7 @@
     if(!ball.inGutter&&Math.abs(ball.x)>LANE.halfW){
       ball.inGutter=true;ball.vx=0;
       ball.x=Math.sign(ball.x)*(LANE.halfW+LANE.gutterW*.5);
-      AudioSys.playBonk();
+      AudioSys.playGutterEntry(ball.x);
     }
   }
 
@@ -2012,12 +1705,12 @@
   function finishMatch() {
     gameState = STATE.GAMEOVER;
     AudioSys.stopRollSound();
-    AudioSys.playCrowdCheer(true);
     pendingScoreSave = getTotalScore();
     recordPersonalBest(pendingScoreSave);
     updateControlsUI();
     renderLeaderboard(pendingScoreSave);
     openModal('lbModal');
+    AudioSys.playFinal();
   }
 
   function completeContinuation(next) {
@@ -2063,7 +1756,7 @@
     for(const c of callouts)if(/STRIKE|SPARE|TURKEY/.test(c.text))c.life=Math.min(c.life,42);
     gameState=STATE.BEAR_PICKUP;
     AudioSys.stopRollSound();
-    AudioSys.playRoar();
+    AudioSys.playRoar(entryX);
     updateControlsUI();
     return true;
   }
@@ -2073,6 +1766,7 @@
     if(!b)return;
     const victim=pins.find(p=>p.id===b.targetPinId);
     b.elapsed++;
+    if([11,29,47,b.approach+b.lift+11,b.approach+b.lift+29,b.approach+b.lift+47].includes(b.elapsed))AudioSys.playBearStep(b.x);
     if(b.elapsed<b.approach){
       b.x=blend(b.entryX,b.goalX,smoothUnit(b.elapsed/b.approach));
     }else if(b.elapsed<b.approach+b.lift){
@@ -2085,7 +1779,7 @@
           victim.snatched=true;
           matchStats.bearSnatches++;
         }
-        AudioSys.playChomp();
+        AudioSys.playChomp(b.x);
       }
       b.liftProgress=smoothUnit((b.elapsed-b.approach)/b.lift);
     }else{
@@ -2116,7 +1810,7 @@
       topplePin(p,side*(.045+(p.id%3)*.009),.055+(p.id%3)*.012,side,'demo',false);
     }
     practiceBearDemo=true;gameState=STATE.SETTLING;settleTimer=BEAR_TIMING.demoSettle;
-    AudioSys.playPinHit(true);
+    emitPinImpact(true,0,.41);
     updateControlsUI();
   }
 
@@ -2199,7 +1893,7 @@
           AudioSys.playStrike();strikeStreak++;
           addCallout(0,1.6,17,'STRIKE!!','#fde047');
         }else{
-          AudioSys.playCrowdCheer(false);strikeStreak=0;
+          AudioSys.playSpare();strikeStreak=0;
           addCallout(0,1.6,17,'SPARE!!','#86efac');
         }
         rollInFrame=0;
@@ -2236,7 +1930,7 @@
       } else {
         if (standingNow.length === 0) {
           matchStats.spares++;
-          AudioSys.playCrowdCheer(false);
+          AudioSys.playSpare();
           addCallout(0, 1.6, 17.0, 'SPARE!!', '#86efac');
         }
         frameIndex++;
@@ -2260,7 +1954,7 @@
       } else if (rollInFrame === 1) {
         if (standingNow.length === 0) {
           if (r1 === 10) { matchStats.strikes++; strikeStreak++; AudioSys.playStrike(); }
-          else { matchStats.spares++; AudioSys.playCrowdCheer(false); }
+          else { matchStats.spares++; AudioSys.playSpare(); }
           freshRack = true;
         }
         if (r1 === 10 || (r1 + r2 === 10)) {
@@ -2397,7 +2091,7 @@
       const enteredGutter = stepBallPath(ball, spinVal);
 
       // Gutter entry check
-      if (enteredGutter) AudioSys.playBonk();
+      if (enteredGutter) AudioSys.playGutterEntry(ball.x);
 
       // Lane Distraction Collisions (Reindeer knockout / Frog squish)
       const d = ComedyDirector.laneEvent;
@@ -2407,14 +2101,14 @@
           d.knockedOut = true;
           d.t = 0;
           matchStats.reindeerBonks++;
-          AudioSys.playBonk();
+          AudioSys.playBonk(d.x);
           triggerShake(6, 12);
           addCallout(d.x, 1.2, d.z, 'BONK!!', '#fde047');
         } else if (d.type === 'frog' && !d.squished && dist < 0.68) {
           d.squished = true;
           d.t = 0;
           matchStats.frogsSquished++;
-          AudioSys.playSquish();
+          AudioSys.playSquish(d.x);
           spawnParticles(d.x, 0.2, d.z, '#22c55e', 10);
           addCallout(d.x, 0.8, d.z, 'BOING!', '#d1efba');
         }
@@ -2436,6 +2130,7 @@
       if(ball.trail.length>14)ball.trail.shift();
       if(ball.z>LANE.pitZ||ball.rollAge>=PIN_PHYSICS.maxBallTicks||
          (ball.hitAnyPin&&Math.hypot(ball.vx,ball.vz)<.065)){
+        if(ball.z>LANE.pitZ)AudioSys.playPit(ball.x);
         ball.active=false;AudioSys.stopRollSound();
       }
     }
@@ -2447,7 +2142,7 @@
 
     if (ball.active) {
       if (!AudioSys.rollState && AudioSys.sfxOn) AudioSys.startRollSound();
-      AudioSys.updateRollSound(Math.hypot(ball.vx, ball.vz), ball.inGutter);
+      AudioSys.updateRollSound(Math.hypot(ball.vx, ball.vz),ball.inGutter,ball.x,ball.z);
     } else {
       AudioSys.stopRollSound();
     }
@@ -2499,6 +2194,7 @@
     gameShell.inert = open;
     splashOverlay.inert = !!modal;
     menuDrawer.inert=!!modal||gameSettings.splashOpen;
+    AudioSys.setScene(modal?.id==='wavModal'?'lab':gameSettings.splashOpen?'menu':open?'pause':'play');
     document.getElementById('menuBtn').setAttribute('aria-expanded',String(paused));
     if (inputBlocked()) {
       holdDir = 0; draggingLane = false;
@@ -2506,7 +2202,7 @@
     }
   }
   function openModal(id) {
-    AudioSys.playMenuTap();
+    AudioSys.init();AudioSys.playMenuTap();
     const previous=document.querySelector('.modal.open');
     if(previous&&previous.id!==id)previous.classList.remove('open');
     document.getElementById(id).classList.add('open');
@@ -2569,6 +2265,7 @@
       b.setAttribute('aria-pressed',String(b.dataset.val===gameSettings.gore));
     });
     SponsorDirector.renderMenu();
+    syncSoundDesk();
     syncMenuReadouts();
   }
 
@@ -2590,7 +2287,19 @@
 
   document.getElementById('btnSplashPlay').addEventListener('click', () => startMode('classic'));
   document.getElementById('btnSplashSandbox').addEventListener('click', () => startMode('sandbox'));
-  document.getElementById('btnNextSponsor').addEventListener('click',()=>{AudioSys.playMenuTap();SponsorDirector.nextMenu();});
+  document.getElementById('btnNextSponsor').addEventListener('click',()=>{AudioSys.init();AudioSys.playMenuTap();SponsorDirector.nextMenu();});
+  document.getElementById('btnLodgeAudio').addEventListener('click',()=>{
+    // The first tap unlocks Safari/Chrome. Later taps toggle the whole mix.
+    if(AudioSys.ctx?.state==='running'){
+      const on=!(AudioSys.musicOn||AudioSys.sfxOn);
+      AudioSys.musicOn=on;AudioSys.sfxOn=on;
+      AudioSys.applyGains();AudioSys.savePrefs();
+    }else{
+      if(!AudioSys.musicOn&&!AudioSys.sfxOn){AudioSys.musicOn=true;AudioSys.sfxOn=true;AudioSys.savePrefs();}
+      AudioSys.init();
+    }
+    syncOptionUI();
+  });
   document.getElementById('btnSplashSettings').addEventListener('click',()=>openModal('settingsModal'));
   document.getElementById('btnPauseSettings').addEventListener('click',()=>openModal('settingsModal'));
   document.getElementById('closeSettingsBtn').addEventListener('click',()=>closeModal('settingsModal'));
@@ -2677,20 +2386,19 @@
   document.getElementById('optMusicBtn').addEventListener('click', () => {
     AudioSys.init();
     AudioSys.musicOn = !AudioSys.musicOn;
-    AudioSys.applyGains();
-    if (AudioSys.musicOn) AudioSys.startMusic(); else AudioSys.stopMusic();
+    AudioSys.applyGains();AudioSys.savePrefs();
     syncOptionUI();
   });
   document.getElementById('optSfxBtn').addEventListener('click', () => {
     AudioSys.init();
     AudioSys.sfxOn = !AudioSys.sfxOn;
-    AudioSys.applyGains();
-    if (!AudioSys.sfxOn) AudioSys.stopRollSound();
+    AudioSys.applyGains();AudioSys.savePrefs();
     syncOptionUI();
   });
   document.querySelectorAll('#crudenessGroup .opt-pill').forEach(btn => {
     btn.addEventListener('click', () => {
       gameSettings.crudeness = btn.dataset.val;
+      AudioSys.stopDialogue();AudioSys.stopPreview();
       BanterDirector.modeChanged();
       SantaDirector.stop();SponsorDirector.modeChanged();
       if (moonSequence) {
@@ -2736,15 +2444,13 @@
   document.getElementById('btnMusic').addEventListener('click', () => {
     AudioSys.init();
     AudioSys.musicOn = !AudioSys.musicOn;
-    AudioSys.applyGains();
-    if (AudioSys.musicOn) AudioSys.startMusic(); else AudioSys.stopMusic();
+    AudioSys.applyGains();AudioSys.savePrefs();
     syncOptionUI();
   });
   document.getElementById('btnSfx').addEventListener('click', () => {
     AudioSys.init();
     AudioSys.sfxOn = !AudioSys.sfxOn;
-    AudioSys.applyGains();
-    if (!AudioSys.sfxOn) AudioSys.stopRollSound();
+    AudioSys.applyGains();AudioSys.savePrefs();
     syncOptionUI();
   });
   document.getElementById('btnNew').addEventListener('click', () => {
@@ -2804,21 +2510,32 @@
   bindVolSlider('volMaster', 'volMasterVal', 'master');
   bindVolSlider('volSfx', 'volSfxVal', 'sfx');
   bindVolSlider('volMusic', 'volMusicVal', 'music');
+  bindVolSlider('volVoice', 'volVoiceVal', 'voice');
+  bindVolSlider('volAmbience', 'volAmbienceVal', 'ambience');
 
-  document.getElementById('btnVoiceToggle').addEventListener('click', () => {
-    AudioSys.init();
-    AudioSys.voiceOn = !AudioSys.voiceOn;
-    AudioSys.savePrefs();
-    renderWavStudio();
-    if (AudioSys.voiceOn) AudioSys.speak('Wind us up, buttercup!', false);
-  });
-  document.getElementById('btnResetWavs').addEventListener('click', () => {
-    AudioSys.customBuffers = {};
-    AudioSys.customNames = {};
-    AudioSys.stopMusic();
-    if (AudioSys.musicOn) AudioSys.startMusic();
+  for(const [id,key] of Object.entries({btnLabSfx:'sfxOn',btnLabMusic:'musicOn',btnVoiceToggle:'voiceOn',btnAmbienceToggle:'ambienceOn'})){
+    document.getElementById(id).addEventListener('click',()=>{
+      AudioSys.init();AudioSys[key]=!AudioSys[key];
+      AudioSys.applyGains();AudioSys.savePrefs();syncOptionUI();
+    });
+  }
+  document.getElementById('btnResetWavs').addEventListener('click',()=>{
+    wavRevision++;AudioSys.stopPreview();AudioSys.clearCustom();
+    document.getElementById('wavImportStatus').textContent='Restored original audio library.';
     renderWavStudio();
   });
+  const previewButtons={btnPreviewRoll:'roll',btnPreviewImpact:'impact',btnPreviewElf:'elf',
+    btnPreviewSanta:'santa',btnPreviewRadio:'radio',btnPreviewBear:'bear',
+    btnPreviewPranks:'pranks',btnPreviewStrike:'strike',btnPreviewMusic:'music'};
+  for(const [id,kind] of Object.entries(previewButtons)){
+    document.getElementById(id).addEventListener('click',()=>{
+      const options=auditionOptions();
+      if(kind==='elf')options.text=TAUNT_POOLS[gameSettings.crudeness][gameSettings.crudeness==='tame'?0:2];
+      if(kind==='santa')options.text=SANTA_LINES[gameSettings.crudeness].cheer[0];
+      AudioSys.audition(kind,options);
+    });
+  }
+  document.getElementById('btnAudioStop').addEventListener('click',()=>AudioSys.stopPreview());
 
   document.getElementById('actionBtn').addEventListener('click', handlePrimaryAction);
 
@@ -2885,12 +2602,10 @@
   canvas.addEventListener('lostpointercapture',releaseInput);
   window.addEventListener('blur',releaseInput);
   document.addEventListener('visibilitychange',()=>{
-    releaseInput();
-    if(document.hidden) {
-      AudioSys.stopRollSound();
-      AudioSys.stopMusic();
-    } else if(AudioSys.musicOn&&AudioSys.ctx)AudioSys.startMusic();
+    releaseInput();AudioSys.setHidden(document.hidden);
   });
+  window.addEventListener('pagehide',()=>AudioSys.setHidden(true));
+  window.addEventListener('pageshow',()=>AudioSys.setHidden(document.hidden));
 
   window.addEventListener('keydown',e=>{
     // Keep keyboard navigation within whichever full-screen panel owns input.

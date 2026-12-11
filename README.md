@@ -8,6 +8,8 @@ The **EB PHYS V.01** branch builds on that animation checkpoint with tighter, mo
 
 The **Clubhouse 01** update on the same branch adds an illustrated arcade lobby, a proper pause/settings flow, rare Santa reactions and fictional in-world advertisements. See the [clubhouse notes](docs/clubhouse-01.md).
 
+The **EB AUDIO V.01** branch adds Sound Desk 01: original synthesized foley and character dialogue, a 16-bar adaptive lounge soundtrack, spatial rolling/impact sounds, and an expanded sound mixer. [Sound design notes](docs/sound-desk-01.md) · [33-second listening demo](docs/sound-desk-preview.mp3).
+
 ## Play and serve
 
 Serve the repository root with any static web host. No installation, bundler, API, CDN, or downloaded game art is required.
@@ -18,7 +20,7 @@ For a local test:
 python3 -m http.server 8000
 ```
 
-Open `http://localhost:8000/`. The public build consists of `index.html`, `styles.css`, `lodge.js`, `game.js`, `graphics.js`, and the `assets/` directory. Keep their relative paths intact when deploying to a website subdirectory.
+Open `http://localhost:8000/`. The public build consists of `index.html`, `styles.css`, `lodge.js`, `audio.js`, `game.js`, `graphics.js`, and the entire `assets/` directory. Keep their relative paths intact when deploying to a website subdirectory.
 
 - **Position:** drag on the approach or hold the left/right controls; lock position.
 - **Aim & hook:** watch the moving aim marker and shot preview; adjust hook and lock aim.
@@ -29,6 +31,7 @@ Open `http://localhost:8000/`. The public build consists of `index.html`, `style
 - **Santa & sponsors:** the boss occasionally snaps back, celebrates, or reacts to the crew; original parody ads decorate the snowbanks and Rudolph's flybys. No real advertisers or tracking.
 - **Practice:** use the horizontally scrollable toy-box toolbar for Shuffle, Dodge next, Bear demo, Bird, Double bird, Burp, Santa reacts and Sponsor flyby.
 - **Menus:** the clubhouse displays the saved personal best and resumes an in-progress match. Pause, settings, records and the audio lab keep the simulation frozen until explicit resume.
+- **Sound Desk:** tap Enable sound on the clubhouse, or just start a match. Audio lab has master, foley, music, dialogue and atmosphere controls, nine audition pads and local custom audio slots. The music and spoken lines are in the shipped build; no cloud speech service is required.
 
 The two cameras adapt to the available screen. The game keeps its scorecard, local high scores, practice mode, audio settings and custom audio slots. Scores and preferences are local to the browser, not a shared online service.
 
@@ -39,7 +42,11 @@ The two cameras adapt to the available screen. The game keeps its scorecard, loc
 | `index.html` | Accessible controls, scorecard and menus |
 | `styles.css` | Responsive layout, safe-area spacing, colors, controls and motion preferences |
 | `graphics.js` | Original vector art, sprite and scenery caches, transforms, camera projection and effects |
-| `game.js` | Fixed-step simulation, scoring, input, menus and audio |
+| `game.js` | Fixed-step simulation, scoring, input, menus and synchronized audio cue hooks |
+| `audio.js` | Independent sound engine, sample scheduling, five-channel mixer and lifecycle handling |
+| `assets/audio/*.js` | Nine generated local MP3 reels; no external requests or audio downloads at play time |
+| `tools/build-audio.py` | Reproducible original DSP/score and local synthetic voice build |
+| `tools/check-audio.py` | Real MP3 decode, clipping/seam checks and audition reel renderer |
 | `lodge.js` | Original fictional sponsor catalogue and banter-mode filter |
 | `assets/lane-mark.svg` | Original arcade emblem |
 | `assets/lodge-keyart.webp` | Original illustrated clubhouse poster using the game's sprites |
@@ -48,6 +55,7 @@ The two cameras adapt to the available screen. The game keeps its scorecard, loc
 | `tests/mischief.cjs` | Movement cadence, real dodge contacts, bear pickup/exit and rack continuations |
 | `tests/banter.cjs` | Gesture cadence, mode filters, miss/partial reactions and jaw-locked carry geometry |
 | `tests/clubhouse.cjs` | Santa cadence, sponsor rotation, menu state and pause/resume |
+| `tests/audio.cjs` | Sound manifest, Web Audio contract, live cue timing, voice priorities, mix and cleanup |
 | [Graphics audit](docs/graphics-audit.md) | Reference comparison, before/after findings, and verification |
 
 ## Check the build
@@ -56,17 +64,21 @@ The two cameras adapt to the available screen. The game keeps its scorecard, loc
 node --check graphics.js
 node --check game.js
 node --check lodge.js
+node --check audio.js
 node tests/smoke.cjs
 node tests/physics-balance.cjs
 node tests/mischief.cjs
 node tests/banter.cjs
 node tests/clubhouse.cjs
+node tests/audio.cjs
 ```
 
-The test uses Node's built-in modules and a checked canvas/DOM harness. No runtime or test dependency installation is needed. It also supports optional actual Canvas images when `@napi-rs/canvas` is installed:
+The tests use Node's built-in modules and a checked canvas/DOM harness. No runtime or test dependency installation is needed. It also supports optional actual Canvas images when `@napi-rs/canvas` is installed:
 
 ```sh
 node tests/smoke.cjs --render-dir /tmp/north-pole-strike
 ```
+
+The optional audio-build workflow (not required to play or deploy) uses Python, NumPy, SciPy, Node and FFmpeg with Flite/LAME support. See Sound Desk 01 for commands.
 
 This is an original holiday bowling project, not an official release of the historical Elf Bowling series.
