@@ -379,19 +379,13 @@
       }
       line(g,[[x+w*.26,y+h*.32],[x+w*.54,y+h*.45],[x+w*.72,y+h*.28]],'#463b3155',.012);
     }
-    function toyBody(variant, back) {
-      const key = variant + ':' + back;
-      if (bodies.has(key)) return bodies.get(key);
-      const col = TOYS[variant], U = 235;
-      // The sprite bounds and center-between-boots anchor are unchanged.
-      const c = makeSurface(.88 * U, 1.43 * U);
-      const g = c.getContext('2d');
-      g.setTransform(U,0,0,U,.44*U,1.37*U);
-      g.lineCap = 'round'; g.lineJoin = 'round';
-      const ink=.018, cx=col.lean, hw=col.headW, jw=col.jaw;
-
+    function elfLegs(g,col,pose=null) {
       // Uneven, patched leggings and scuffed work shoes; curled toes, worn soles.
+      const ink=.018;
       for(const k of [-1,1]){
+        const step=pose?Math.max(0,k*pose.stride):0;
+        g.save();
+        if(pose)g.translate(pose.side*.052*step,-.065*step);
         const bend=(col.id%3===0?k:-k)*.019;
         poly(g,[[k*.13-.054,-.30],[k*.13+.057,-.30],[k*.13+.058+bend,-.107],[k*.13-.060+bend,-.108]],col.dark,ELF_INK,ink);
         if((col.id+(k===1?1:0))%3===0) {
@@ -413,7 +407,22 @@
         line(g,[[.10,-.068],[.126,-.075]],'#ba9468',.014);
         stitches(g,-.019,-.087,.037,.033,'#b09978');
         g.restore();
+        g.restore();
       }
+    }
+
+    function toyBody(variant, back, withLegs=true) {
+      const key = variant + ':' + back + ':' + withLegs;
+      if (bodies.has(key)) return bodies.get(key);
+      const col = TOYS[variant], U = 235;
+      // The sprite bounds and center-between-boots anchor are unchanged.
+      const c = makeSurface(.88 * U, 1.43 * U);
+      const g = c.getContext('2d');
+      g.setTransform(U,0,0,U,.44*U,1.37*U);
+      g.lineCap = 'round'; g.lineJoin = 'round';
+      const ink=.018, cx=col.lean, hw=col.headW, jw=col.jaw;
+
+      if(withLegs)elfLegs(g,col);
 
       // A hunch, crooked waist and a badly frayed, torn tunic hem.
       // Small width differences are art only; all ten share the same game bounds.
@@ -713,7 +722,7 @@
         g.restore();return;
       }
 
-      const startled=['scream','grabbed','headless','barf'].includes(pin.gag)||(!pin.standing&&pin.fallAge<22);
+      const startled=['scream','grabbed','headless','barf'].includes(pin.gag)||pin.movePose?.kind==='dodge'||(!pin.standing&&pin.fallAge<22);
       const fallen=!pin.standing&&pin.fallAge>22;
       const blink=pin.standing&&!startled&&(tick+pin.id*37)%263<7;
       const pose=fallen?(startled?'fallen-startled':'fallen'):startled?'startled':blink?'blink':'idle';
@@ -863,7 +872,7 @@
       faces.set(key,c);return c;
     }
 
-    function arms(g,pin,tick,col,quiet) {
+    function arms(g,pin,tick,col,quiet,move=null) {
       // Same arm joints, timing and gag states as the foundation release.
       const excited = ['scream','grabbed','headless','dance','bird','barf'].includes(pin.gag) || (!pin.standing && pin.fallAge<40);
       for (const side of [-1,1]) {
@@ -871,6 +880,7 @@
         if (excited) a = 1.25 + Math.sin(tick*.18 + pin.id + side)*.52;
         if (pin.gag === 'sign' && side === 1) a = 1.2;
         if (!pin.standing && pin.fallAge > 40) a = .25;
+        if(move)a=.25+move.flail*(.86+Math.sin(tick*.25+side*1.2)*.36);
         const x = side*(.17+.21*Math.sin(a)), y = -.72+.21*Math.cos(a);
         const joint=[side*.235,-.68];
         line(g,[[side*.16,-.73],joint,[x,y]],ELF_INK,.111);
@@ -909,17 +919,18 @@
       };
     }
 
-    function toy(g,pin,vp,state) {
-      if (pin.cleared || pin.snatched) return;
+    function toy(g,pin,vp,state,carry=null) {
+      if ((pin.cleared || pin.snatched) && !carry) return;
       const quiet = state.reducedMotion, tick = state.tick;
       const age = pin.fallAge || 0;
       const colIndex = pin.id % TOYS.length, col = TOYS[colIndex];
       const moon=moonPose(pin,state);
+      const move=pin.standing&&!quiet&&!moon?pin.movePose:null;
       const lift = pin.standing && state.pinsetter.active ? state.pinsetter.liftY * .32 : 0;
-      const dance = pin.standing && pin.gag === 'dance' ? Math.abs(Math.sin(tick*.14 + pin.id))*.13 : 0;
-      const misfire = pin.standing && pin.gag === 'fart' ? Math.abs(Math.sin(tick*.18 + pin.id))*.18 : 0;
+      const dance = pin.standing && !move && pin.gag === 'dance' ? Math.abs(Math.sin(tick*.14 + pin.id))*.13 : 0;
+      const misfire = pin.standing && !move && pin.gag === 'fart' ? Math.abs(Math.sin(tick*.18 + pin.id))*.18 : 0;
       const bob = pin.standing && !quiet && !moon ? Math.sin(tick*.045 + pin.wobblePhase)*.014 + .014 : 0;
-      const hop = quiet ? 0 : dance+misfire+bob;
+      const hop = quiet ? 0 : dance+misfire+bob+(move?.hop||0);
       let vx=pin.x, vz=pin.z, vy=pin.y;
       const tuck=pin.standing?0:state.pinsetter.active?1:smooth((age-28)/20);
       if(!pin.standing) {
@@ -937,9 +948,9 @@
       // Keep the planted feet and their collision center in the same place.
       const rock=pin.standing&&!quiet&&!moon&&pin.rockTicks>0?
         Math.cos((24-pin.rockTicks)*.60)*pin.rockTilt*(pin.rockTicks/24):0;
-      const sway = pin.standing ? (quiet?0:moon?moon.wiggle:Math.sin(tick*.058 + pin.wobblePhase)*.028+rock) : 0;
+      const sway = pin.standing ? (quiet?0:moon?moon.wiggle:Math.sin(tick*.058 + pin.wobblePhase)*.028+rock+(move?.lean||0)) : 0;
       const fallDir = pin.fallSide || Math.sign(pin.tilt || pin.vtilt) || 1;
-      const tilt = pin.standing ? sway : fallDir * (Math.PI*.47 * smooth(age/22) + Math.sin(age*.33)*Math.exp(-age*.065)*.18);
+      let tilt = pin.standing ? sway : fallDir * (Math.PI*.47 * smooth(age/22) + Math.sin(age*.33)*Math.exp(-age*.065)*.18);
       const p = projectToVP(vx,vy+lift+hop,vz,vp);
       const base = projectToVP(vx,0,vz,vp);
       if (tuck>0 && vp.mode==='pin') {
@@ -952,8 +963,18 @@
           p.x+=shift; base.x+=shift;
         }
       }
-      if (p.s < 4 || p.x < vp.x-p.s || p.x > vp.x+vp.w+p.s || p.y > vp.y+vp.h+p.s*1.5) return;
-      shadowAt(g,base.x,base.y,p.s,pin.standing?.29:.55,pin.standing?.10:.08,clamp(.26-(vy+lift)*.095,.07,.26));
+      // Handoff starts at the very same projected resting pose in both
+      // cameras, then moves this elf into the bear's paws (no duplicate).
+      if(carry){
+        p.x=mix(p.x,carry.x,carry.amount);
+        p.y=mix(p.y,carry.y,carry.amount);
+        p.s=mix(p.s,carry.s,carry.amount);
+        tilt=mix(tilt,carry.tilt,carry.amount);
+      }
+      const margin=p.s*(carry?2:1);
+      if (p.s < 4 || p.x < vp.x-margin || p.x > vp.x+vp.w+margin || p.y > vp.y+vp.h+p.s*1.5) return;
+      if(!carry||carry.amount<1)shadowAt(g,base.x,base.y,base.s,pin.standing?.29:.55,pin.standing?.10:.08,
+        clamp(.26-(vy+lift)*.095,.07,.26)*(carry?1-carry.amount:1));
       const compression = !quiet && !pin.standing && age<13 ? Math.sin(age/13*Math.PI)*.14 : 0;
       const back=!!(moon&&moon.back);
       g.save();g.translate(p.x,p.y);g.scale(p.s,p.s);g.rotate(tilt);
@@ -964,8 +985,9 @@
         g.scale(1+moon.bend*.05,1-moon.bend*.15);
         g.drawImage(moonBody(colIndex,moon.covered),-.44,-1.37,.88,1.43);
       }else{
-        arms(g,pin,tick,col,quiet);
-        g.drawImage(toyBody(colIndex,false),-.44,-1.37,.88,1.43);
+        arms(g,pin,tick,col,quiet,move);
+        if(move)elfLegs(g,col,move);
+        g.drawImage(toyBody(colIndex,false,!move),-.44,-1.37,.88,1.43);
         face(g,pin,tick,false);
       }
       // Restore a popped cap with a spring, rather than a missing character.
@@ -993,7 +1015,7 @@
           ell(g,(pin.gag==='fart'?-.30:.28)+(j-1)*.075,(pin.gag==='fart'?-.21:-.76)-t*.38,.085*(1-t)+.018,.063*(1-t)+.012,`rgba(244,224,180,${(1-t)*.85})`,null);
         }
       }
-      if (!pin.standing && age<66 && vp.mode==='pin') {
+      if (!pin.standing && !carry && age<66 && vp.mode==='pin') {
         for(let j=0;j<3;j++) {
           const a=tick*.14+j*TAU/3;
           star(g,Math.cos(a)*.37,-1.29+Math.sin(a)*.13,.053,C.gold,a);
@@ -1175,36 +1197,96 @@
       }
       g.restore();
     }
-    function bearCart(g,b,vp,state) {
-      const p=projectToVP(b.x,0,b.z,vp), U=p.s*.84;
-      if(p.x<vp.x-U ||p.x>vp.x+vp.w+U)return;
-      shadowAt(g,p.x,p.y,U,.67,.14,.25);
-      g.save();g.translate(p.x,p.y);g.scale(U,U);
-      // A tiny toy service cart with a round, scarfed polar bear conductor.
-      for(const x of [-.37,.39]){
-        ell(g,x,-.09,.14,.14,'#354854',C.ink,.025);
-        ell(g,x,-.09,.068,.068,C.gold,C.ink,.014);
-        line(g,[[x+Math.cos(b.timer*.22)*.064,-.09+Math.sin(b.timer*.22)*.064],[x-Math.cos(b.timer*.22)*.064,-.09-Math.sin(b.timer*.22)*.064]],C.cream,.014);
+    function bearRescue(g,b,vp,state) {
+      const p=projectToVP(b.x,0,b.z,vp), U=p.s*.98;
+      if(p.x<vp.x-U*2.2||p.x>vp.x+vp.w+U*2.2)return;
+      const quiet=state.reducedMotion, walking=b.phase!=='lift';
+      const gait=walking&&!quiet?Math.sin(b.elapsed*.25):0;
+      const crouch=b.phase==='approach'?smooth((b.elapsed-b.approach+10)/10)*.19:
+        b.phase==='lift'?(1-b.liftProgress)*.19:0;
+      const torso=crouch-Math.abs(gait)*.027;
+      const coat='#dce0d3', shadeFur='#a7b9b1', lightFur='#f2ebd6', paw='#d6dbcc';
+      const alpha=clamp(b.elapsed/6,0,1)*clamp((b.total-b.elapsed)/8,0,1);
+
+      g.save();g.globalAlpha=alpha;
+      shadowAt(g,p.x,p.y,U,.59,.12,.27);
+      g.save();g.translate(p.x,p.y);g.scale(U*b.dir,U);
+      // Bumbling, scarfed lodge attendant: a waddling gait and real paws,
+      // not the old cart that produced an unrelated spare toy.
+      for(const side of [-1,1]){
+        const stride=side*gait*.17, raised=Math.max(0,side*gait)*.057;
+        const footX=side*.19+stride, footY=-.055-raised;
+        line(g,[[side*.18,-.38+torso],[footX-.035,-.20-raised],[footX,footY-.03]],C.ink,.248);
+        line(g,[[side*.18,-.38+torso],[footX-.035,-.20-raised],[footX,footY-.03]],side<0?shadeFur:coat,.202);
+        ell(g,footX+.055,footY,.154,.079,side<0?shadeFur:paw,C.ink,.023);
+        for(let j=0;j<3;j++)line(g,[[footX+.105+j*.025,footY-.042],[footX+.11+j*.025,footY+.014]],'#7a8980',.010);
       }
-      box(g,-.59,-.36,1.19,.23,'#aa5550',C.ink,.047,.025);
-      box(g,-.55,-.43,.56,.22,'#ba915d',C.ink,.03,.022);
-      ell(g,.27,-.51,.28,.24,'#e3e7d8',C.ink,.025);
-      ell(g,.30,-.79,.245,.208,'#f3e7c9',C.ink,.025);
-      for(const x of [.126,.457])ell(g,x,-.947,.087,.088,'#e6dcc3',C.ink,.025);
-      ell(g,.37,-.759,.135,.103,'#fff1d5',C.ink,.016);
-      ell(g,.449,-.780,.049,.041,C.ink);
-      ell(g,.328,-.85,.036,.040,C.ink);
-      box(g,.03,-.68,.45,.10,'#367f79',C.ink,.032,.02);
-      if(b.grabbed) {
-        // Cargo is visibly a spare toy; not a copied character-in-mouth gag.
-        g.save();g.translate(-.30,-.37);g.rotate(Math.sin(b.timer*.14)*.14);
-        g.scale(.46,.46);
-        g.drawImage(toyBody(4,true),-.44,-1.37,.88,1.43);
-        face(g,{id:4},0,true);
-        cap(g,TOYS[4],0,0);
-        g.restore();
+      g.save();g.translate(0,torso);
+      ell(g,-.398,-.49,.14,.125,shadeFur,C.ink,.024);
+      // Heavy curved body, a worn coat of fur and a round belly.
+      ell(g,-.055,-.64,.421,.526,shadeFur,C.ink,.026,-.085);
+      ell(g,-.012,-.69,.394,.495,coat,C.ink,.023,-.07);
+      ell(g,.085,-.616,.275,.372,'#ebe8d5',null,1,-.12);
+      for(const [x,y] of [[-.28,-.85],[-.32,-.74],[-.30,-.56],[-.20,-.34],[.20,-.48]]){
+        line(g,[[x-.041,y-.026],[x-.003,y+.010],[x+.025,y-.018]],'#829b935e',.014);
       }
-      g.restore();
+      // Far paw reaches under the cargo; the foreground paw is painted
+      // after the lifted elf so the gesture reads as an actual grasp.
+      const farY=b.grabbed?-.64+.47*(1-b.liftProgress):-.55-gait*.09;
+      line(g,[[.18,-.90],[.42,-.72],[.47,farY]],C.ink,.22);
+      line(g,[[.18,-.90],[.42,-.72],[.47,farY]],shadeFur,.175);
+      ell(g,.48,farY,.105,.109,paw,C.ink,.021);
+      // Shaggy cheeks and small, uneven ears give the bear the same
+      // illustrated winter-lodge character as the elf crew.
+      ell(g,-.08,-1.41,.128,.132,coat,C.ink,.024,-.18);
+      ell(g,.30,-1.48,.117,.125,coat,C.ink,.024,.19);
+      ell(g,-.08,-1.405,.067,.078,'#b8baba');
+      ell(g,.30,-1.475,.063,.067,'#b8baba');
+      ell(g,.107,-1.20,.338,.326,lightFur,C.ink,.026,-.08);
+      ell(g,-.08,-1.15,.154,.195,coat,null);
+      poly(g,[[-.195,-1.10],[-.254,-1.046],[-.165,-1.058],[-.215,-.989],[-.091,-1.027]],coat,C.ink,.014);
+      ell(g,.344,-1.175,.221,.151,'#ece5d1',C.ink,.024,.045);
+      ell(g,.494,-1.213,.077,.061,'#263e43',C.ink,.015,-.12);
+      ell(g,.473,-1.234,.019,.012,'#a9b7ac');
+      ell(g,.223,-1.30,.041,.047,C.ink);
+      ell(g,.234,-1.314,.011,.013,C.cream);
+      line(g,[[.163,-1.358],[.214,-1.369],[.267,-1.352]],C.ink,.023);
+      line(g,[[.451,-1.139],[.405,-1.109],[.333,-1.112]],C.ink,.018);
+      // Ragged scarf, darned elbow and loose end bouncing with its stride.
+      poly(g,[[-.32,-1.00],[-.08,-.962],[.323,-1.005],[.36,-.903],[.11,-.875],[-.296,-.888]],
+        '#477771',C.ink,.023);
+      poly(g,[[-.25,-.933],[-.34,-.862],[-.38,-.61-gait*.045],[-.309,-.66],
+        [-.277,-.609-gait*.045],[-.212,-.66],[-.196,-.85]],'#38645f',C.ink,.021);
+      line(g,[[-.27,-.925],[.02,-.900],[.29,-.94]],'#96a98a',.014);
+      stitches(g,-.26,-.78,.038,.05,'#cfb98a');
+      g.restore();g.restore();
+
+      const victim=state.pins.find(pin=>pin.id===b.targetPinId);
+      if(b.grabbed&&victim){
+        const side=victim.fallSide||1;
+        const tilt=side*Math.PI*.49+(quiet?0:gait*.043);
+        const scale=p.s*.96;
+        // Foot anchor plus horizontal body: support the exact ragged elf
+        // in front of the bear, preserving its face, uniform and ID.
+        const handX=p.x+b.dir*.115*U,handY=p.y+(torso-.70)*U;
+        toy(g,victim,vp,state,{
+          amount:b.liftProgress,x:handX-Math.sin(tilt)*.61*scale,
+          y:handY+Math.cos(tilt)*.61*scale,s:scale,tilt
+        });
+      }
+
+      g.save();g.translate(p.x,p.y);g.scale(U*b.dir,U);
+      // Near forelimb closes over the selected elf during the lift, then
+      // holds it as the bear waddles away. No second cargo sprite.
+      const reach=b.phase==='approach'?smooth((b.elapsed-b.approach+10)/10):
+        b.phase==='lift'?1-b.liftProgress:0;
+      const px=b.grabbed?.18+.12*reach:.11+.23*reach+gait*.055;
+      const py=(b.grabbed?-.68+.49*reach:-.53+.32*reach-gait*.075)+torso;
+      line(g,[[-.25,-.85+torso],[-.125,-.62+torso], [px,py]],C.ink,.228);
+      line(g,[[-.25,-.85+torso],[-.125,-.62+torso], [px,py]],coat,.179);
+      ell(g,px,py,.122,.105,paw,C.ink,.023,-.24);
+      for(let j=0;j<3;j++)line(g,[[px+.059+j*.023,py-.031],[px+.068+j*.023,py+.019]],'#74877e',.011);
+      g.restore();g.restore();
     }
 
     function skyToy(g,vp,state) {
@@ -1299,7 +1381,7 @@
         if(vp.mode==='pin'&&c.z<13.6)continue;
         const p=projectToVP(c.x,c.y,c.z,vp);
         const result=/STRIKE|SPARE|TURKEY|GUTTER/.test(c.text);
-        if((result || /POCKET|HEAD ON|GLANCE|SMACK|DELIVERY|BEAR CART/.test(c.text)) && vp.mode==='alley')continue;
+        if((result || /POCKET|HEAD ON|GLANCE|SMACK/.test(c.text)) && vp.mode==='alley')continue;
         g.save();g.globalAlpha=clamp(c.life/18,0,1);
         const size=clamp(Math.min(vp.w,vp.h)*.047,12,23);
         g.font=`900 ${size}px "Trebuchet MS",sans-serif`;
@@ -1387,11 +1469,13 @@
       for(const p of state.pins)entities.push({z:p.z, paint:()=>toy(ctx,p,vp,state)});
       const d=state.comedy.laneEvent,b=state.comedy.bearEvent;
       if(d)entities.push({z:d.z,paint:()=>laneToy(ctx,d,vp,state)});
-      if(b&&(!state.moonSequence||vp.mode==='alley'))entities.push({z:b.z,paint:()=>bearCart(ctx,b,vp,state)});
       const ballNear=vp.mode==='alley'&&state.ball.active&&state.ball.z<2.6;
       if(state.ball.active&&!ballNear)entities.push({z:state.ball.z,paint:()=>rollingBall(ctx,vp,state)});
       entities.sort((a,b)=>b.z-a.z);
       for(const e of entities)e.paint();
+      // Keep the pickup readable above the settled pile; the carried elf
+      // is absent from the deck list, but is painted once in the bear's paws.
+      if(b)bearRescue(ctx,b,vp,state);
       machinery(ctx,vp,state);
       if(vp.mode==='alley')bowler(ctx,vp,state);
       if(ballNear)rollingBall(ctx,vp,state);

@@ -113,13 +113,13 @@ function makeHarness(width,height,dpr=1,factory=checkedCanvas,initialSeed=5271) 
   globalThis.__test = {
     get:()=>({gameState,gameMode,frameIndex,rollInFrame,rolls,pins,ball,tick,santaX,aimVal,spinVal,
       powerVal,pinsBeforeRoll,holdDir,draggingLane,pinsetter,matchStats,guide:buildShotGuide(),
-      vpAlley,vpPin,W,H,inputBlocked:inputBlocked(),pendingScoreSave,bearDelay,ComedyDirector,reducedMotion,moonSequence,gameSettings}),
+      vpAlley,vpPin,W,H,inputBlocked:inputBlocked(),pendingScoreSave,ComedyDirector,ElfDirector,reducedMotion,moonSequence,practiceBearDemo,gameSettings}),
     step:(n=1)=>{for(let i=0;i<n;i++)update();}, draw, resizeCanvas,
     setShot:(x,aim,spin,power)=>{santaX=x;aimVal=aim;spinVal=spin;powerVal=power;},
     scoreFor:(r)=>{const saved=rolls;rolls=Array.from(r);const out={frames:calcUSBCFrames(),total:getTotalScore()};rolls=saved;return out;},
     resetMatch, resetRack:()=>{clearRackAnimation();createFreshPins();prepNextTurn();},
     forcePartial:()=>{pins[0].standing=false;pins[0].fallAge=28;startPinsetter(false);},
-    triggerTaunt, stepBallPath, spawnParticles, PIN_PHYSICS, contactFraction, resolveBallContacts, advanceFallenPin
+    triggerTaunt, stepBallPath, spawnParticles, PIN_PHYSICS, CREW_TIMING, BEAR_TIMING, contactFraction, resolveBallContacts, advanceFallenPin
   };
   if (document.readyState === 'complete') initGame();`);
   assert.notEqual(boot,source,'test hook insertion failed');
@@ -147,10 +147,11 @@ function shot(harness,x,aim,spin,power){
 }
 function finish(h,drawEvery=false){
   let n=0;
-  while(![0,7].includes(h.t.get().gameState)&&n<480){
+  // Includes the intentional two-second moon hold or 140-tick bear pickup.
+  while(![0,7].includes(h.t.get().gameState)&&n<600){
     h.t.step();n++;if(drawEvery&&n%23===0)h.draw();
   }
-  assert.ok(n<480,'turn did not finish by 8 seconds of fixed steps');
+  assert.ok(n<600,'turn did not finish by 10 seconds of fixed steps');
   return n;
 }
 function testLogic(){
@@ -191,11 +192,13 @@ function testLogic(){
   assert.equal(t.scoreFor(Array(20).fill(0)).total,0);
   const ending=t.scoreFor([...Array(18).fill(0),10,0,10]);
   assert.equal(ending.total,20);assert.equal(ending.frames[9].boxes[2],'/');
-  // Practice events are visual, they don't change the counted standing rack.
+  // A practice bear demo stages a fallen rack, picks up one elf, and
+  // restores the rack without recording a score.
   h.click('menuBtn');h.click('btnMainMenu');h.click('btnSplashSandbox');
   assert.equal(t.get().gameMode,'sandbox');
-  h.sandbox('bear');for(let i=0;i<140;i++){t.step();if(i%30===0)h.draw();}
+  h.sandbox('bear');assert.equal(standing(t),0);finish(h,true);
   assert.equal(standing(t),10);assert.ok(t.get().matchStats.bearSnatches>0);
+  assert.equal(t.get().rolls.length,0);
   for(const gag of ['reindeer','frog']){h.sandbox(gag);t.step(6);h.draw();}
   h.sandbox('moon');t.step(24);h.draw();finish(h,true);
   h.sandbox('fart');t.step(6);h.draw();
@@ -230,6 +233,7 @@ function testLogic(){
   }
   assert.equal(t.get().gameState,7);assert.equal(t.get().frameIndex,9);
   assert.equal(t.get().rolls.length,20);assert.ok(t.get().rolls.every(x=>x===0));
+  assert.equal(t.get().matchStats.bearSnatches,0,'missed racks must never call the bear');
   assert.equal(t.get().pendingScoreSave,0);assert.equal(n.get('totalScore').textContent,'0');
   assert.ok(n.get('lbModal').classList.contains('open'));
   // A pending score is still available after closing and reopening the board.
@@ -300,8 +304,8 @@ function testSpritePoses() {
   finish(h,true);
   for(let i=0;i<40;i++){t.step(7);check('blink/idle');}
   // Main + two scenery layers + ball + each character's two body views,
-  // one cap, five possible face states and two rear-prank costume versions.
-  assert.ok(h.surfaceCount<=4+10*(2+1+5+2),'elf sprite caches must stay bounded');
+  // optional legless step-pose body, cap, face states and rear costumes.
+  assert.ok(h.surfaceCount<=4+10*(2+1+1+5+2),'elf sprite caches must stay bounded');
   console.log('PASS: all ten elf sprites, face variants, reverse views, cap spring and bounded sprite cache');
 }
 function testMoonTiming() {
@@ -392,7 +396,10 @@ function snapshots(dir){
     sim.draw();fs.writeFileSync(path.join(dir,tag+'-settled.png'),sim.canvas.toBuffer('image/png'));
     finish(sim);
     sim.click('menuBtn');sim.click('btnMainMenu');sim.click('btnSplashSandbox');
-    sim.sandbox('bear');t.step(70);sim.draw();fs.writeFileSync(path.join(dir,tag+'-bear.png'),sim.canvas.toBuffer('image/png'));
+    sim.sandbox('bear');
+    t.step(t.BEAR_TIMING.demoSettle+t.BEAR_TIMING.approach+Math.round(t.BEAR_TIMING.lift*.8));
+    sim.draw();fs.writeFileSync(path.join(dir,tag+'-bear.png'),sim.canvas.toBuffer('image/png'));
+    finish(sim);
     sim.sandbox('moon');t.step(24);sim.draw();fs.writeFileSync(path.join(dir,tag+'-moon-hold.png'),sim.canvas.toBuffer('image/png'));
     finish(sim);
     if(tag==='phone'){

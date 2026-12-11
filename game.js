@@ -37,12 +37,22 @@
     SETTLING: 5,
     PINSETTER: 6,
     GAMEOVER: 7,
-    MOON_HOLD: 8 // a fixed-step gag beat before its queued rack action
+    MOON_HOLD: 8, // a fixed-step gag beat before its queued rack action
+    BEAR_PICKUP: 9
   };
 
   // 60 Hz: turn for 0.2s, hold the joke for 1.6s, return for 0.2s.
   // This is deliberately a simulation timer, never a wall-clock timeout.
   const MOON_TIMING = Object.freeze({turnIn:12,hold:96,turnOut:12});
+  // Occasional physical steps, not a continuously moving rack. The dodge
+  // starts early enough for the player to see it before any pin contact.
+  const CREW_TIMING = Object.freeze({
+    firstShuffle:330, firstShuffleSpread:151,
+    shuffleGap:600, shuffleGapSpread:241, shuffle:84, shuffleRange:.130,
+    dodgeGap:5, dodgeGapSpread:3, dodgeZ:4.25,
+    windup:8, dodgeStep:14, dodgeSettle:10, dodgeRange:.160
+  });
+  const BEAR_TIMING = Object.freeze({approach:56,lift:28,exit:56,demoSettle:48});
   const renderer = Gfx.createRenderer(ctx, LANE, STATE);
   const motionQuery = window.matchMedia ? window.matchMedia('(prefers-reduced-motion: reduce)') : null;
   let reducedMotion = !!(motionQuery && motionQuery.matches);
@@ -581,7 +591,7 @@
     return [
       `🎳 NORTH POLE STRIKE! — Winter Arcade — Score: ${finalScore}`,
       `⚡ Strikes: ${matchStats.strikes} | 🎯 Spares: ${matchStats.spares} | 🕳️ Gutters: ${matchStats.gutters}`,
-      `🦌 Deer Bumps: ${matchStats.reindeerBonks} | Spring Hits: ${matchStats.frogsSquished} | Cap Pops: ${matchStats.decapitations} | Cart Deliveries: ${matchStats.bearSnatches}`
+      `🦌 Deer Bumps: ${matchStats.reindeerBonks} | Spring Hits: ${matchStats.frogsSquished} | Cap Pops: ${matchStats.decapitations} | Bear Pickups: ${matchStats.bearSnatches}`
     ].join('\n');
   }
   function renderLeaderboard(pendingScore = null) {
@@ -600,7 +610,7 @@
         { n: matchStats.reindeerBonks, l: '🦌 Bonks' },
         { n: matchStats.frogsSquished, l: 'Spring hits' },
         { n: matchStats.decapitations, l: 'Cap pops' },
-        { n: matchStats.bearSnatches, l: 'Cart visits' }
+        { n: matchStats.bearSnatches, l: 'Bear pickups' }
       ];
       statsGrid.innerHTML = tiles.map(t =>
         `<div class="stat-tile"><div class="stat-num">${t.n}</div><div class="stat-lbl">${t.l}</div></div>`
@@ -652,10 +662,9 @@
   let pinsBeforeRoll = 10;
   let strikeStreak = 0;
   let gutterStreak = 0;
-  let framesSinceBear = 0;
-  let bearDelay = 0;
   let pendingScoreSave = null;
   let moonSequence = null; // active pose + exactly one continuation
+  let practiceBearDemo = false;
 
   const ball = {
     active: false,
@@ -834,46 +843,7 @@
       }
       this.cooldown = 360;
     },
-    triggerBearSnatch() {
-      if (this.bearEvent) return;
-      const standing = pins.filter(p => p.standing && !p.cleared && !p.snatched);
-      if (!standing.length) return;
-      const victim = standing[Math.floor(Math.random() * standing.length)];
-      this.bearEvent = {
-        x: -LANE.halfW - 2.4,
-        z: LANE.headPinZ - 1.05,
-        targetPinId: victim.id,
-        grabbed: false,
-        timer: 0
-      };
-      AudioSys.playRoar();
-      addCallout(0, 1.8, victim.z, 'BEAR CART!', '#ffe3a8');
-    },
     update() {
-      // Polar Bear event
-      if (this.bearEvent) {
-        const b = this.bearEvent;
-        b.timer++;
-        b.x += 0.055;
-        const victim = pins.find(p => p.id === b.targetPinId);
-        if (!b.grabbed && victim && !victim.cleared && b.x >= victim.x - 0.35) {
-          b.grabbed = true;
-          if (victim.standing) {
-            victim.gag = 'dance';
-            victim.gagTimer = 80;
-          }
-          // The service cart carries a spare toy. Ambient animation cannot alter
-          // a live rack, a strike, or score attribution.
-          matchStats.bearSnatches++;
-          AudioSys.playPinHit(true);
-          triggerShake(5, 12);
-          addCallout(victim.x, 1.5, victim.z, 'DELIVERY!', '#ffe3a8');
-        }
-        if (b.x > LANE.halfW + 2.8) {
-          this.bearEvent = null;
-        }
-      }
-
       // Sky event
       if (this.skyEvent) {
         const e = this.skyEvent;
@@ -934,6 +904,164 @@
     }
   };
 
+  const unit = t => Math.max(0,Math.min(1,t));
+  const smoothUnit = t => {t=unit(t);return t*t*(3-2*t);};
+  const blend = (a,b,t) => a+(b-a)*t;
+  const SHUFFLE_STEPS = [[0,0],[9,0],[25,1],[36,1],[53,-.55],[65,-.55],[CREW_TIMING.shuffle,0]];
+  function shuffleOffset(age) {
+    for(let i=1;i<SHUFFLE_STEPS.length;i++){
+      const [end,next]=SHUFFLE_STEPS[i],[start,previous]=SHUFFLE_STEPS[i-1];
+      if(age<=end)return blend(previous,next,smoothUnit((age-start)/(end-start)));
+    }
+    return 0;
+  }
+
+  // Movement scheduling uses its own small RNG; choosing a gag doesn't
+  // consume additional samples from the tuned impact/particle simulation.
+  const ElfDirector = {
+    rng:1, shuffleWait:CREW_TIMING.firstShuffle, dodgeWait:CREW_TIMING.dodgeGap,
+    move:null, used:false, dodgeArmed:false, forceDodge:false,
+    random(){
+      this.rng=(Math.imul(this.rng,1664525)+1013904223)>>>0;
+      return this.rng/4294967296;
+    },
+    gap(base,spread){return base+Math.floor(this.random()*spread);},
+    reset(){
+      this.rng=((pins[0]?.wobblePhase||1)*1e8)>>>0;
+      this.shuffleWait=this.gap(CREW_TIMING.firstShuffle,CREW_TIMING.firstShuffleSpread);
+      this.dodgeWait=this.gap(CREW_TIMING.dodgeGap,CREW_TIMING.dodgeGapSpread);
+      this.beginTurn();
+    },
+    firstBall(){return pinsBeforeRoll===10&&rollInFrame===0;},
+    stop(){
+      if(this.move)this.move.pin.movePose=null;
+      this.move=null;
+    },
+    beginTurn(){
+      this.stop();
+      this.used=false;this.dodgeArmed=false;this.forceDodge=false;
+    },
+    startShuffle(){
+      if(!this.firstBall()||this.used||this.forceDodge||this.move||gameState>STATE.POWER)return false;
+      const candidates=pins.filter(p=>p.standing&&!p.cleared&&!p.snatched&&!p.gag&&!p.rockTicks);
+      if(!candidates.length)return false;
+      // Favor the exposed elves whose feet can actually be seen from the
+      // pin camera; a lurch buried behind the head elf reads like a glitch.
+      const exposed=candidates.filter(p=>p.id<3||[3,5,6,9].includes(p.id));
+      const pool=exposed.length?exposed:candidates;
+      const pin=pool[Math.floor(this.random()*pool.length)];
+      const side=pin.homeX===0?(this.random()<.5?-1:1):Math.sign(pin.homeX);
+      this.move={kind:'shuffle',pin,side,origin:pin.x,age:0};
+      this.used=true;
+      this.shuffleWait=this.gap(CREW_TIMING.shuffleGap,CREW_TIMING.shuffleGapSpread);
+      if(gameMode==='sandbox')updateControlsUI();
+      return true;
+    },
+    freezeForThrow(){
+      // A click never teleports a shuffling elf back to its spot. Settle the
+      // body at the exact visible footprint during Santa's release wind-up.
+      const m=this.move;
+      if(m&&m.kind==='shuffle'){
+        m.kind='landing';m.age=0;m.pose={...(m.pin.movePose||{lean:0,hop:0,stride:0,flail:0})};
+      }
+    },
+    armThrow(){
+      this.dodgeArmed=false;
+      if(this.firstBall()){
+        const due=--this.dodgeWait<=0;
+        if(due||this.forceDodge){
+          this.dodgeArmed=!this.used;
+          this.dodgeWait=this.gap(CREW_TIMING.dodgeGap,CREW_TIMING.dodgeGapSpread);
+        }
+      }
+      this.forceDodge=false;
+    },
+    queueDodge(){
+      if(!this.firstBall()||this.used||this.move)return false;
+      this.forceDodge=!this.forceDodge;
+      return true;
+    },
+    threatenedPin(){
+      // Project the actual curved ball path until its first potential contact.
+      // No reaction to gutterballs or to a pin which the shot would miss.
+      const projected={x:ball.x,z:ball.z,vx:ball.vx,vz:ball.vz,inGutter:ball.inGutter,hitAnyPin:false};
+      const radius=PIN_PHYSICS.ballRadius+PIN_PHYSICS.pinRadius;
+      for(let i=0;i<90&&projected.z<LANE.pitZ;i++){
+        const from={x:projected.x,z:projected.z};
+        stepBallPath(projected,spinVal);
+        if(projected.inGutter)return null;
+        const hit=firstStandingContact(from,projected.x-from.x,projected.z-from.z,radius);
+        if(hit){
+          // Compare at the pin's depth so the step is away from, not into,
+          // the incoming ball's center line.
+          const lineX=projected.x+(hit.pin.z-projected.z)*projected.vx/Math.max(.01,projected.vz);
+          const offset=hit.pin.x-lineX;
+          return {pin:hit.pin,side:Math.abs(offset)<.018?(this.random()<.5?-1:1):Math.sign(offset)};
+        }
+      }
+      return null;
+    },
+    startDodge(){
+      const target=this.threatenedPin();
+      if(!target)return false;
+      const {pin,side}=target;
+      this.move={kind:'dodge',pin,side,origin:pin.x,age:0};
+      this.used=true;
+      pin.gag='scream';pin.gagTimer=46;
+      return true;
+    },
+    advance(){
+      const m=this.move;
+      if(!m)return;
+      const {pin,side}=m;
+      if(!pin.standing||pin.cleared||pin.snatched){this.stop();return;}
+      const age=++m.age,c=CREW_TIMING;
+      let target=pin.x,lean=0,hop=0,stride=0,flail=0;
+      if(m.kind==='shuffle'){
+        target=m.origin+side*c.shuffleRange*shuffleOffset(age);
+        const envelope=Math.sin(Math.PI*unit(age/c.shuffle));
+        const stepping=unit(Math.abs(target-pin.x)/.010);
+        stride=Math.sin(age*.40)*stepping;
+        lean=side*Math.sin(age*.108)*.20*envelope;
+        hop=Math.abs(stride)*.035;
+        flail=.90*envelope;
+      }else if(m.kind==='landing'){
+        const remain=1-smoothUnit(age/9);
+        lean=(m.pose.lean||0)*remain;hop=(m.pose.hop||0)*remain;
+        stride=(m.pose.stride||0)*remain;flail=(m.pose.flail||0)*remain;
+      }else{
+        const p=smoothUnit((age-c.windup)/c.dodgeStep);
+        const settle=1-smoothUnit((age-c.windup-c.dodgeStep)/c.dodgeSettle);
+        target=m.origin+side*c.dodgeRange*p;
+        // See the crouch, quick side-step and off-balance recovery. The
+        // physical translation is over before the ball reaches the rack.
+        const moving=unit(Math.abs(target-pin.x)/.014);
+        stride=Math.sin(age*.57)*moving;
+        lean=side*(age<=c.windup?-.085*smoothUnit(age/c.windup):(.17*Math.sin(p*Math.PI)+.055)*settle);
+        hop=Math.sin(Math.PI*p)*.055;
+        flail=unit(age/4)*settle;
+      }
+      // One elf per roll, bounded by its original rack slot. The .16 limit
+      // leaves > .41 units of clearance even from a same-row neighbor.
+      pin.x=Math.max(pin.homeX-c.dodgeRange,Math.min(pin.homeX+c.dodgeRange,target));
+      pin.movePose={kind:m.kind,side,lean,hop,stride,flail};
+      const end=m.kind==='shuffle'?c.shuffle:m.kind==='landing'?9:c.windup+c.dodgeStep+c.dodgeSettle;
+      if(age>=end)this.stop();
+    },
+    update(){
+      const c=CREW_TIMING;
+      if(this.move)this.advance();
+      if(this.firstBall()&&gameState<=STATE.AIM){
+        if(this.shuffleWait>0)this.shuffleWait--;
+        if(this.shuffleWait<=0&&!this.used&&!this.forceDodge&&!this.move)this.startShuffle();
+      }
+      if(gameState===STATE.ROLLING&&this.dodgeArmed&&ball.active&&ball.z>=c.dodgeZ){
+        this.dodgeArmed=false;
+        if(!ball.inGutter&&!ball.hitAnyPin&&!this.move&&!this.used)this.startDodge();
+      }
+    }
+  };
+
   // =========================================================================
   // 7. PINS, RACK-SERVICE LIFT & CAP-POP SYSTEM (legacy effect keys retained)
   // =========================================================================
@@ -960,6 +1088,7 @@
         pins.push({
           id: id++,
           x: (c - r * 0.5) * colSpacing,
+          homeX: (c - r * 0.5) * colSpacing,
           y: 0,
           z: LANE.headPinZ + r * rowSpacing,
           vx: 0,
@@ -975,6 +1104,7 @@
           knockedBy: null,
           rockTicks: 0,
           rockTilt: 0,
+          movePose: null,
           bruised: false,
           pantsDown: false,
           gag: null,
@@ -991,6 +1121,7 @@
   }
 
   function startPinsetter(freshRack) {
+    ElfDirector.stop();
     gameState = STATE.PINSETTER;
     pinsetter.active = true;
     pinsetter.phase = 0;
@@ -1237,6 +1368,8 @@
       const spin = Math.round(spinVal*100);
       readout = `Power · ${Math.round(powerVal*100)}%${spin!==0?` / ${spin<0?'L':'R'} ${Math.abs(spin)}%`:''}`;
     } else if (gameState === STATE.MOON_HOLD) readout = moonSequence?.next.kind==='practice-reset'?'Rack queued':'Cheeky crew';
+    else if (gameState === STATE.BEAR_PICKUP) readout = 'Bear · cleanup crew';
+    else if (practiceBearDemo) readout = 'Bear · demonstration';
     else if (gameState === STATE.PINSETTER) readout = 'Rack service';
     else if (gameState === STATE.GAMEOVER) readout = 'Match complete';
     else readout = 'Ball in play';
@@ -1270,12 +1403,23 @@
     } else if(gameState===STATE.MOON_HOLD) {
       ui.button.textContent='ELF PRANK…';
       ui.step.textContent='HOLD THAT POSE';
+    } else if(gameState===STATE.BEAR_PICKUP||practiceBearDemo) {
+      ui.button.textContent='BEAR PICKUP…';
+      ui.step.textContent='CLEANUP CREW';
     } else {
       ui.button.textContent=gameState===STATE.PINSETTER?'RESETTING RACK…':'ROLLING…';
       ui.step.textContent=gameState===STATE.PINSETTER?'RACK SERVICE':'WATCH THE PIN DECK';
     }
     document.querySelectorAll('#sandboxBar .sb-btn').forEach(b => {
       b.disabled = b.dataset.gag !== 'rack' && gameState>STATE.POWER;
+      if(b.dataset.gag==='shuffle'||b.dataset.gag==='dodge'){
+        b.disabled ||= !ElfDirector.firstBall()||ElfDirector.used||
+          (b.dataset.gag==='shuffle'&&ElfDirector.forceDodge);
+        if(b.dataset.gag==='dodge'){
+          b.textContent=ElfDirector.forceDodge?'Dodge queued':'Dodge next';
+          b.setAttribute('aria-pressed',String(ElfDirector.forceDodge));
+        }
+      }
     });
     updateScoreUI();
     updateMeterUI();
@@ -1283,6 +1427,8 @@
 
   function clearRackAnimation() {
     cancelMoonSequence();
+    ComedyDirector.bearEvent=null;practiceBearDemo=false;
+    ElfDirector.beginTurn();
     Object.assign(pinsetter,{active:false,phase:0,timer:0,freshRack:false,clawDrop:0,liftY:0,sweepDrop:0,sweepZ:15.2,decapId:null,decapPopped:false});
     hitStopTimer = 0; shakeTimer = 0; shakeAmp = 0; throwAnim = 0; releaseAge = 0; settleTimer = 0;
     holdDir = 0; draggingLane = false;
@@ -1300,6 +1446,7 @@
     powerDir = 1;
     holdDir = 0; draggingLane = false;
     pinsBeforeRoll = pins.filter(p => p.standing && !p.cleared && !p.snatched).length;
+    ElfDirector.beginTurn();
     updateControlsUI();
   }
 
@@ -1310,10 +1457,8 @@
     rollInFrame = 0;
     strikeStreak = 0;
     gutterStreak = 0;
-    framesSinceBear = 0;
     pendingScoreSave = null;
     santaX = 0;
-    bearDelay = 0;
     tauntCooldown = 160;
     activeTaunt = null;
     particles = [];
@@ -1325,6 +1470,7 @@
     ComedyDirector.cooldown = 180;
     resetMatchStats();
     createFreshPins();
+    ElfDirector.reset();
     prepNextTurn();
   }
 
@@ -1341,6 +1487,7 @@
       haptic(15);
       updateControlsUI();
     } else if (gameState === STATE.POWER) {
+      ElfDirector.freezeForThrow();
       gameState = STATE.THROWING;
       throwAnim = 0;
       haptic(22);
@@ -1365,6 +1512,7 @@
     ball.rollAge = 0;
     ball.trail = [];
     gameState = STATE.ROLLING;
+    ElfDirector.armThrow();
     AudioSys.playThrow();
     AudioSys.startRollSound();
     haptic(24);
@@ -1429,10 +1577,10 @@
     if(!pin.gag){pin.gag='scream';pin.gagTimer=30;}
   }
 
-  function topplePin(pin,vx,vz,normalX,cause) {
+  function topplePin(pin,vx,vz,normalX,cause,audible=true) {
     pin.standing=false;pin.bruised=true;
     pin.pantsDown=Math.random()<.38;
-    pin.knockedBy=cause;pin.rockTicks=0;pin.rockTilt=0;
+    pin.knockedBy=cause;pin.rockTicks=0;pin.rockTilt=0;pin.movePose=null;
     // Very small angular variance breaks symmetric stacks without injecting
     // extra speed or randomly deciding the result of a shot.
     const scatter=(Math.random()-.5)*.055,co=Math.cos(scatter),si=Math.sin(scatter);
@@ -1442,7 +1590,7 @@
     const side=Math.abs(normalX)>.035?Math.sign(normalX):(Math.random()<.5?-1:1);
     pin.vtilt=side*(.13+Math.min(.14,speed*.29));
     pin.fallAge=0;pin.fallSide=side;
-    AudioSys.playPinHit(cause==='ball');
+    if(audible)AudioSys.playPinHit(cause==='ball');
   }
 
   function tracePinContacts(body,radius,onImpact) {
@@ -1589,12 +1737,103 @@
     openModal('lbModal');
   }
 
-  function continueRoll(next, moonRequested) {
+  function completeContinuation(next) {
+    if(next.kind==='gameover')finishMatch();
+    else if(next.kind==='practice-reset')resetPracticeRack();
+    else if(next.kind==='resume'){
+      gameState=next.state;
+      updateControlsUI();
+    }else startPinsetter(next.freshRack);
+  }
+
+  function beginBearSequence(next) {
+    // A full, already scored clearance is the only automatic trigger.
+    // Pick a real elf that is still lying visibly on this rack.
+    if(ball.active||pinsetter.active||moonSequence||ComedyDirector.bearEvent||
+       pins.some(p=>p.standing&&!p.cleared&&!p.snatched))return false;
+    const fallen=pins.filter(p=>!p.standing&&!p.cleared&&!p.snatched);
+    if(!fallen.length)return false;
+    const center=p=>p.x+(p.fallSide||1)*.58;
+    const visibility=p=>Math.abs(center(p))*.65+(p.z-LANE.headPinZ)*.9;
+    const victim=fallen.reduce((best,p)=>visibility(p)<visibility(best)?p:best);
+    const dir=center(victim)<0?1:-1;
+    const goalX=Math.max(-1.32,Math.min(1.32,center(victim)));
+    const visualZ=Math.min(victim.z,LANE.pitZ-(.68+(victim.id%4)*.16));
+    const entryX=-dir*4.85,exitX=dir*4.85;
+    const {approach,lift,exit}=BEAR_TIMING;
+    ElfDirector.stop();
+    holdDir=0;draggingLane=false;activeTaunt=null;
+    ComedyDirector.bearEvent={
+      targetPinId:victim.id,dir,entryX,goalX,exitX,
+      x:entryX,z:Math.max(LANE.headPinZ-.25,Math.min(LANE.headPinZ+2,visualZ-.24)),
+      phase:'approach',elapsed:0,approach,lift,exit,total:approach+lift+exit,
+      liftProgress:0,grabbed:false,next
+    };
+    // Make room for the pickup once the result has had its moment.
+    for(const c of callouts)if(/STRIKE|SPARE|TURKEY/.test(c.text))c.life=Math.min(c.life,42);
+    gameState=STATE.BEAR_PICKUP;
+    AudioSys.stopRollSound();
+    AudioSys.playRoar();
+    updateControlsUI();
+    return true;
+  }
+
+  function updateBearSequence() {
+    const b=ComedyDirector.bearEvent;
+    if(!b)return;
+    const victim=pins.find(p=>p.id===b.targetPinId);
+    b.elapsed++;
+    if(b.elapsed<b.approach){
+      b.x=blend(b.entryX,b.goalX,smoothUnit(b.elapsed/b.approach));
+    }else if(b.elapsed<b.approach+b.lift){
+      b.x=b.goalX;b.phase='lift';
+      if(!b.grabbed){
+        b.grabbed=true;
+        if(victim){
+          // The deck renderer now hands this very same numbered elf to the
+          // bear's carry pose. It must never be drawn twice or counted again.
+          victim.snatched=true;
+          matchStats.bearSnatches++;
+        }
+        AudioSys.playClank();
+      }
+      b.liftProgress=smoothUnit((b.elapsed-b.approach)/b.lift);
+    }else{
+      b.phase='exit';b.liftProgress=1;
+      b.x=blend(b.goalX,b.exitX,smoothUnit((b.elapsed-b.approach-b.lift)/b.exit));
+    }
+    if(b.elapsed<b.total)return;
+    if(victim&&b.grabbed)victim.cleared=true;
+    const next=b.next;
+    ComedyDirector.bearEvent=null;
+    holdDir=0;draggingLane=false;
+    completeContinuation(next);
+  }
+
+  function startPracticeBearDemo() {
+    // An explicit toy-box demonstration, not a hidden removal from a live
+    // rack. First stage the fall, then use the same scored-clearance animation.
+    if(gameMode!=='sandbox'||gameState>STATE.POWER)return;
+    ElfDirector.beginTurn();
+    holdDir=0;draggingLane=false;activeTaunt=null;
+    ball.active=false;ball.trail=[];
+    AudioSys.stopRollSound();
+    for(const p of pins){
+      if(!p.standing||p.cleared||p.snatched)continue;
+      const side=p.x===0?(p.id%2?1:-1):Math.sign(p.x);
+      topplePin(p,side*(.045+(p.id%3)*.009),.055+(p.id%3)*.012,side,'demo',false);
+    }
+    practiceBearDemo=true;gameState=STATE.SETTLING;settleTimer=BEAR_TIMING.demoSettle;
+    AudioSys.playPinHit(true);
+    updateControlsUI();
+  }
+
+  function continueRoll(next, moonRequested, bearRequested=false) {
     // Score the roll once, then wait to move the machinery (or open the final
     // score dialog). The gag has no ability to alter a counted rack.
     if (moonRequested && beginMoonSequence(next)) return;
-    if (next.kind==='gameover') finishMatch();
-    else startPinsetter(next.freshRack);
+    if (bearRequested && beginBearSequence(next)) return;
+    completeContinuation(next);
   }
 
   function updateMoonSequence() {
@@ -1618,17 +1857,14 @@
     cancelMoonSequence();
     activeTaunt = null;
     holdDir = 0; draggingLane = false;
-    if (next.kind==='gameover') finishMatch();
-    else if (next.kind==='practice-reset') resetPracticeRack();
-    else if (next.kind==='resume') {
-      gameState=next.state;
-      updateControlsUI();
-    } else startPinsetter(next.freshRack);
+    completeContinuation(next);
   }
 
   function evaluateRoll() {
+    ElfDirector.stop();
     const standingNow = pins.filter(p => p.standing && !p.cleared && !p.snatched);
     const knocked = Math.max(0, pinsBeforeRoll - standingNow.length);
+    const allDown=standingNow.length===0&&knocked>0;
     let moonRequested = false;
 
     if (knocked === 0 && ball.inGutter) {
@@ -1663,10 +1899,15 @@
     // Sandbox Mode: Infinite frames, no game over
     if (gameMode === 'sandbox') {
       if (standingNow.length === 0) {
-        AudioSys.playStrike();
-        strikeStreak++;
-        addCallout(0, 1.6, 17.0, 'STRIKE!!', '#fde047');
-        continueRoll({kind:'rack',freshRack:true},moonRequested);
+        if(knocked===10){
+          AudioSys.playStrike();strikeStreak++;
+          addCallout(0,1.6,17,'STRIKE!!','#fde047');
+        }else{
+          AudioSys.playCrowdCheer(false);strikeStreak=0;
+          addCallout(0,1.6,17,'SPARE!!','#86efac');
+        }
+        rollInFrame=0;
+        continueRoll({kind:'rack',freshRack:true},moonRequested,allDown);
       } else if (rollInFrame === 0) {
         rollInFrame = 1;
         continueRoll({kind:'rack',freshRack:false},moonRequested);
@@ -1692,7 +1933,6 @@
           frameIndex++;
           rollInFrame = 0;
           freshRack = true;
-          framesSinceBear++;
         } else {
           rollInFrame = 1;
           freshRack = false;
@@ -1706,7 +1946,6 @@
         frameIndex++;
         rollInFrame = 0;
         freshRack = true;
-        framesSinceBear++;
       }
     } else {
       // 10th Frame Rules
@@ -1739,19 +1978,7 @@
       }
     }
 
-    if (gameOver) {
-      continueRoll({kind:'gameover'},moonRequested);
-      return;
-    }
-
-    // Occasional toy courier on a strike streak or every few frames
-    if (freshRack && (strikeStreak >= 2 || framesSinceBear >= 3) && gameSettings.gore !== 'off') {
-      framesSinceBear = 0;
-      // Count down only during the next ready state (not during rack animation or a menu).
-      bearDelay = 40;
-    }
-
-    continueRoll({kind:'rack',freshRack},moonRequested);
+    continueRoll(gameOver?{kind:'gameover'}:{kind:'rack',freshRack},moonRequested,allDown);
   }
 
   // =========================================================================
@@ -1806,15 +2033,15 @@
       updateMoonSequence();
       return;
     }
-
-    if (bearDelay > 0 && gameState <= STATE.AIM && --bearDelay === 0) {
-      ComedyDirector.triggerBearSnatch();
+    if (gameState===STATE.BEAR_PICKUP) {
+      updateBearSequence();
+      return;
     }
     ComedyDirector.update();
 
     // Random idle elf gags & taunts
     if (gameState <= STATE.POWER && tick % 190 === 0) {
-      const standing = pins.filter(p => p.standing && !p.cleared && !p.snatched && !p.gag);
+      const standing = pins.filter(p => p.standing && !p.cleared && !p.snatched && !p.gag && !p.movePose);
       if (standing.length) {
         const elf = standing[Math.floor(Math.random() * standing.length)];
         const r = Math.random();
@@ -1860,6 +2087,8 @@
       if (throwAnim >= 20) launchBall();
     }
 
+    // The visible foot position is the actual collision center for this step.
+    ElfDirector.update();
     if (gameState === STATE.ROLLING || gameState === STATE.SETTLING) releaseAge++;
 
     const fallingThisStep=(gameState===STATE.ROLLING||gameState===STATE.SETTLING)?
@@ -1931,7 +2160,12 @@
       settleTimer = 64;
     } else if (gameState === STATE.SETTLING) {
       settleTimer--;
-      if (settleTimer <= 0) evaluateRoll();
+      if (settleTimer <= 0) {
+        if(practiceBearDemo){
+          practiceBearDemo=false;
+          if(!beginBearSequence({kind:'practice-reset'}))resetPracticeRack();
+        }else evaluateRoll();
+      }
     } else if (gameState === STATE.PINSETTER) {
       updatePinsetter();
     }
@@ -2043,8 +2277,8 @@
 
   function resetPracticeRack() {
     clearRackAnimation();
-    bearDelay = 0; activeTaunt = null; particles = []; callouts = [];
-    ComedyDirector.bearEvent = null; ComedyDirector.laneEvent = null;
+    activeTaunt = null; particles = []; callouts = [];
+    ComedyDirector.laneEvent = null;
     rollInFrame = 0;
     createFreshPins();
     prepNextTurn();
@@ -2064,10 +2298,20 @@
         }
         return;
       }
+      if(ComedyDirector.bearEvent||practiceBearDemo){
+        // An already-started rescue always gets its pickup and exit. The
+        // explicit practice Rack button queues a fresh rack afterward.
+        if(g==='rack'&&ComedyDirector.bearEvent)ComedyDirector.bearEvent.next={kind:'practice-reset'};
+        return;
+      }
       if (gameState>STATE.POWER && g!=='rack')return;
       const standing = pins.filter(p => p.standing && !p.cleared && !p.snatched);
       if (g === 'bear') {
-        ComedyDirector.triggerBearSnatch();
+        startPracticeBearDemo();
+      } else if(g==='shuffle'){
+        ElfDirector.startShuffle();
+      } else if(g==='dodge'){
+        if(ElfDirector.queueDodge())updateControlsUI();
       } else if (g === 'reindeer' || g === 'frog') {
         ComedyDirector.spawnLaneEvent(g);
       } else if (g === 'moon' && standing.length) {
@@ -2305,7 +2549,7 @@
     }
     if(inputBlocked())return;
     const active = document.activeElement;
-    if(gameState===STATE.MOON_HOLD) {
+    if(gameState===STATE.MOON_HOLD||gameState===STATE.BEAR_PICKUP||practiceBearDemo) {
       const bowlingKey=['ArrowLeft','ArrowRight','KeyA','KeyD'].includes(e.code);
       const primaryKey=['Space','Enter'].includes(e.code);
       if(bowlingKey || (primaryKey&&(!active||active.tagName!=='BUTTON'||active===ui.button)))e.preventDefault();
@@ -2369,6 +2613,7 @@
     syncOptionUI();
     resetMatchStats();
     createFreshPins();
+    ElfDirector.reset();
     prepNextTurn();
     syncOverlayUI();
     requestAnimationFrame(gameLoop);

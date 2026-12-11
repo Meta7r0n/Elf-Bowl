@@ -19,7 +19,7 @@ The contact distances are in the same world space as the sprites, not screen pix
 - Contact must be closing, with sufficient normal impulse to knock the target down. A weak collision rocks its target in place without counting it as down.
 - A heavy ball slows and deflects when it hits an elf; a fallen elf loses exactly the impulse passed to the next elf. Drag and damped walls limit carry. Newly fallen elves begin moving on the next fixed step, not immediately through an array-ordered chain.
 - There is no score handicap or random strike gate. Small angular scatter retains the arcade variety, while angle, offset, and power drive the result.
-- Live falling sprites follow the collision positions. A short hit callout distinguishes pocket, head-on, and glancing shots. Standing elves retain their normal idle/gag animations and now wobble on light contact. The rack remains planted for this pass; no unpredictable moving targets.
+- Live falling sprites follow the collision positions. A short hit callout distinguishes pocket, head-on, and glancing shots. Standing elves retain their normal idle/gag animations and now wobble on light contact. The initial physics comparison used a planted rack; see the later [mischief update](mischief-01.md) for the deliberately rare real-position moves.
 - Scoring, spare racks, controls, original art, the mooning hold, and the options remain intact. All physics tuning lives in `PIN_PHYSICS` in `game.js`.
 
 ## Measured balance
@@ -46,4 +46,4 @@ node tests/physics-balance.cjs
 
 Both use the game's fixed-step update, real scoring and input handlers in a checked Node VM. The dedicated regression also checks swept contact, separating overlaps, weak touches, momentum loss, one-step carry, actual partial-rack/spare and timed-meter play, curved shot guides, gutters, and the 520-shot grid. The existing match/renderer suite still exercises a full gutter game, a complete mixed strike/spare game, five layouts, practice mode, menus, reduced motion and the 120-tick mooning sequence. Optional native Canvas renders allow visual inspection of the live contact and settled split.
 
-This is a first difficulty pass, intended to make strikes feel earned without making the holiday game punishing. Further animation or moving-rack tuning can be a separate checkpoint after playtesting.
+This is the first difficulty pass, intended to make strikes feel earned without making the holiday game punishing. The subsequent mischief update leaves these contact parameters unchanged. The same immediate-release, no-gag grid still produces 148 strikes in 520 probes.
