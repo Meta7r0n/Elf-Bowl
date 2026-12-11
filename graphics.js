@@ -57,39 +57,61 @@
   const mix = (a, b, t) => a + (b - a) * t;
   const smooth = t => { t = clamp(t, 0, 1); return t * t * (3 - 2 * t); };
 
-  // Two distinct, readable camera views. The pin camera is a tilted tabletop:
-  // more separation between rows, consistent silhouettes at all aspect ratios.
-  function layout(width, height, lane) {
+  // A full-width phone deck should not be picked by its leftover aspect
+  // ratio. The viewport bridge explicitly selects the handheld profile.
+  // Desktop retains both of the original camera projections.
+  function layout(width, height, lane, profile='desktop', previousPortrait=null) {
     const w = Math.max(1, width), h = Math.max(1, height);
-    const portrait = h >= w * 0.86;
-    let alley, pin;
-    if (portrait) {
-      const split = Math.round(h * 0.51);
-      pin = { x: 0, y: 0, w, h: split };
-      alley = { x: 0, y: split, w, h: h - split };
-    } else {
-      const split = Math.round(w * 0.55);
-      alley = { x: 0, y: 0, w: split, h };
-      pin = { x: split, y: 0, w: w - split, h };
+    const compact=profile==='portrait'||profile==='landscape';
+    // A genuinely shallow embedded viewport is the one exception to the
+    // stacked phone composition. Two abreast gives both sprites more room.
+    // Hysteresis prevents a toolbar moving a few pixels from flipping views.
+    const shallow=profile==='portrait'&&w>=280&&h<Math.min(255,w*.70)+(previousPortrait===false?18:0);
+    const portrait=compact?profile==='portrait'&&!shallow:h>=w*.86;
+    const railH=compact&&h>=135?Math.min(40,Math.max(h<260?25:32,Math.round(h*.063))):0;
+    const viewH=Math.max(1,h-railH);
+    let alley,pin,rail=null;
+    if(portrait){
+      const split=Math.max(1,Math.min(viewH-1,Math.round(viewH*(compact?.56:.51))));
+      pin={x:0,y:0,w,h:split};
+      alley={x:0,y:split+railH,w,h:Math.max(1,viewH-split)};
+      if(railH)rail={x:0,y:split,w,h:railH};
+    }else{
+      const split=Math.max(1,Math.min(w-1,Math.round(w*(compact?.46:.55))));
+      alley={x:0,y:0,w:split,h:viewH};
+      pin={x:split,y:0,w:Math.max(1,w-split),h:viewH};
+      if(railH)rail={x:0,y:viewH,w,h:railH};
     }
-    pin.mode = 'pin'; pin.focusZ = lane.headPinZ;
-    alley.mode = 'alley'; alley.focusZ = lane.headPinZ;
-    return { portrait, alley, pin };
+    for(const [vp,mode] of [[pin,'pin'],[alley,'alley']]){
+      vp.mode=mode;vp.focusZ=lane.headPinZ;vp.compact=compact;vp.captionRail=!!rail;
+    }
+    return {portrait,alley,pin,rail,profile};
   }
 
   function projectToVP(x, y, z, vp, mode = vp.mode) {
-    if (mode === 'pin') {
-      const u = Math.min(vp.w / 4.55, vp.h / 4.28);
-      const depth = z - (vp.focusZ || 17);
-      const s = u * clamp(1 - depth * 0.085, 0.54, 1.4);
-      return {
-        x: vp.x + vp.w * 0.5 + (x + depth * 0.075) * s,
-        y: vp.y + vp.h * 0.79 - depth * u * 0.74 - y * s,
-        s
-      };
+    if(mode==='pin'){
+      // A tighter top-down composition frees the faces/boots from the
+      // surrounding snowbanks. Fit the full four-row standing rack plus its
+      // highest cap, leaving a small safe floor margin. No world positions
+      // or sprite/collision anchors are changed by the camera.
+      const u=vp.compact?Math.max(.2,Math.min(vp.w/3.85,(vp.h-12)/3.18)):
+        Math.min(vp.w/4.55,vp.h/4.28);
+      const depth=z-(vp.focusZ||17);
+      const scale=u*clamp(1-depth*.085,.54,1.4);
+      const baseline=vp.compact?vp.h-clamp(vp.h*.055,7,17):vp.h*.79;
+      return {x:vp.x+vp.w*.5+(x+depth*.075)*scale,
+        y:vp.y+baseline-depth*u*(vp.compact?.61:.74)-y*scale,s:scale};
     }
-    const s = Math.min(vp.w * 0.97, vp.h * 0.90) / Math.max(0.45, z + 4.6);
-    return { x: vp.x + vp.w * 0.5 + x * s, y: vp.y + vp.h * 0.16 + (3.3 - y) * s, s };
+    if(vp.compact){
+      // Widen the lower lane using a gentler viewing pitch. The bowler's
+      // boots always land near the bottom, even in a short phone split.
+      const focal=Math.min(vp.w*1.10,vp.h*1.18);
+      const s=focal/Math.max(.45,z+4.6);
+      const top=Math.max(vp.h*.045,vp.h*.94-2.95*focal/4);
+      return {x:vp.x+vp.w*.5+x*s,y:vp.y+top+(2.95-y)*s,s};
+    }
+    const s=Math.min(vp.w*.97,vp.h*.90)/Math.max(.45,z+4.6);
+    return {x:vp.x+vp.w*.5+x*s,y:vp.y+vp.h*.16+(3.3-y)*s,s};
   }
 
   // Tiny drawing primitives all take a context. They never mutate game state.
@@ -253,7 +275,8 @@
   function scenery(g, vp, lane) {
     const w = vp.w, h = vp.h;
     const isPin = vp.mode === 'pin';
-    const horizon = isPin ? Math.max(h * .13, projectToVP(0,0,lane.pitZ,vp).y) : h * .22;
+    const horizon=isPin?Math.max(h*.13,projectToVP(0,0,lane.pitZ,vp).y):
+      vp.compact?clamp(projectToVP(0,0,lane.pitZ,vp).y-h*.025,h*.10,h*.55):h*.22;
     g.fillStyle = shade(g, 0, 0, 0, horizon, [[0,'#163d4b'],[.56,'#527d81'],[1,'#a9c5b6']]);
     g.fillRect(0, 0, w, h);
     // Fixed stars and pale moon; backgrounds are cached, no per-frame randomness.
@@ -468,7 +491,7 @@
       return c;
     }
     function buildLayers(state) {
-      const key = [state.W, state.H, state.dpr, state.vpAlley.w,state.vpAlley.h,state.vpPin.w,state.vpPin.h].join(':');
+      const key = [state.W, state.H, state.dpr, state.vpAlley.w,state.vpAlley.h,state.vpPin.w,state.vpPin.h,state.vpAlley.compact].join(':');
       if (key === cacheKey) return;
       cacheKey = key;
       layers = [state.vpAlley,state.vpPin].map(vp => {
@@ -1207,8 +1230,11 @@
     }
 
     function aimGuide(g,vp,state) {
-      if (vp.mode!=='alley' || !state.guide || state.guide.length<2) return;
-      const path=state.guide;
+      if(!state.guide||state.guide.length<2||(vp.mode!=='alley'&&!vp.compact))return;
+      // The phone's larger pin view also shows the terminal stretch of
+      // the very same predicted shot, rather than a second targeting model.
+      const path=vp.mode==='pin'?state.guide.filter(q=>q.z>=13.6):state.guide;
+      if(path.length<2)return;
       // Dotted preview follows the same speed, hook & gutter rules as the ball.
       for(let i=0;i<path.length;i+=2) {
         const q=path[i], p=projectToVP(q.x,.04,q.z,vp);
@@ -1334,7 +1360,7 @@
     }
     function santaSpeech(g,vp,state) {
       const r=state.santaReaction;
-      if(vp.mode!=='alley'||!r||r.mode!==state.crudeness||vp.w<135||vp.h<80)return;
+      if(vp.captionRail||vp.mode!=='alley'||!r||r.mode!==state.crudeness||vp.w<135||vp.h<80)return;
       const bw=Math.min(vp.w-16,350),avatar=clamp(bw*.15,34,49),size=clamp(bw*.040,10.5,14);
       const x=vp.x+(vp.w-bw)/2,tw=bw-avatar-32;
       g.font=`800 ${size}px "Trebuchet MS", Arial, sans-serif`;
@@ -1709,6 +1735,7 @@
         if(vp.mode==='pin'&&c.z<13.6)continue;
         const p=projectToVP(c.x,c.y,c.z,vp);
         const result=/STRIKE|SPARE|TURKEY|GUTTER/.test(c.text);
+        if(vp.captionRail)continue;
         if((result || /POCKET|HEAD ON|GLANCE|SMACK/.test(c.text)) && vp.mode==='alley')continue;
         g.save();g.globalAlpha=clamp(c.life/18,0,1);
         const size=clamp(Math.min(vp.w,vp.h)*.047,12,23);
@@ -1724,7 +1751,7 @@
       }
     }
     function speech(g,vp,state) {
-      if(vp.mode!=='pin'||state.moonSequence||!state.activeTaunt||state.callouts.some(c=>/STRIKE|SPARE|TURKEY|GUTTER/.test(c.text)))return;
+      if(vp.captionRail||vp.mode!=='pin'||state.moonSequence||!state.activeTaunt||state.callouts.some(c=>/STRIKE|SPARE|TURKEY|GUTTER/.test(c.text)))return;
       const a=state.activeTaunt, pin=state.pins.find(p=>p.id===a.pinId);
       if(a.crude&&state.crudeness==='tame')return;
       if(!pin||!pin.standing||pin.cleared||pin.snatched)return;
@@ -1756,7 +1783,78 @@
         ell(g,x,y,f.r*.56,f.r*.67,'#fff7ddaa');
       }
     }
+    function mobileRail(g,rail,state) {
+      const {x,y,w,h}=rail;
+      if(w<35||h<18)return;
+      g.save();g.beginPath();g.rect(x,y,w,h);g.clip();
+      box(g,x,y,w,h,shade(g,x,y,x,y+h,[[0,'#24454a'],[1,'#123139']]),null);
+      line(g,[[x,y+.75],[x+w,y+.75]],'#d8b47c',1.5);
+      line(g,[[x,y+h-.75],[x+w,y+h-.75]],'#73978a',1.5);
+      const santa=state.santaReaction?.mode===state.crudeness?state.santaReaction:null;
+      const a=state.activeTaunt,pin=a&&state.pins.find(p=>p.id===a.pinId&&p.standing&&!p.cleared&&!p.snatched);
+      const elf=pin&&(!a.crude||state.crudeness!=='tame')?a:null;
+      const result=[...state.callouts].reverse().find(c=>/STRIKE|SPARE|TURKEY|GUTTER|NO PINS/.test(c.text));
+      const impact=state.callouts[state.callouts.length-1];
+      const hint=state.gameState===states.POSITION?'Drag the lane to move Santa':
+        state.gameState===states.AIM?'Set the hook · lock the aim':
+        state.gameState===states.POWER?'Hit the gold power zone':
+        state.gameState===states.BEAR_PICKUP?'Bear on cleanup duty':
+        state.gameState===states.MOON_HOLD?'The crew has no shame':
+        state.gameState===states.PINSETTER?'Rack service · stand by':
+        state.gameState===states.GAMEOVER?'Match complete':'Watch the pin deck';
+      const standing=state.pins.filter(p=>p.standing&&!p.snatched&&!p.cleared).length;
+      const caption=santa?santa.text:elf?elf.text:null;
+      const badge=caption?(santa?'SANTA':'ELF '+(pin.id+1)):result?'RESULT':impact?'LANE':'GUIDE';
+      const pad=6,left=Math.min(w*.35,Math.max(70,w*.205)),right=w-left-pad*2;
+      const size=clamp(h*.385,10,14),lineH=size+2;
+      box(g,x+4,y+4,left-5,h-8,'#0e2d36','#75968a',4,.8);
+      let badgeX=x+left*.5;
+      if(santa&&h>=26&&left>=64){
+        const r=Math.min((h-8)*.48,18),cx=x+r+8,cy=y+h/2;
+        ell(g,cx,cy,r,r,'#c4a778',null);
+        g.save();g.beginPath();g.arc(cx,cy,Math.max(1,r-1),0,TAU);g.clip();
+        ell(g,cx,cy,r,r,'#45645d');
+        santaPortrait(g,cx,cy+r*.05,r*.97,santa.kind);g.restore();
+        badgeX=x+(left+r*2+7)/2;
+        const badgeWidth=Math.max(10,left-2*r-13);
+        label(g,'SANTA',badgeX,y+h*(result?.35:.5),clamp(h*.28,7.5,10),C.goldLight,'center',900,badgeWidth);
+        if(result)label(g,result.text.replace(/!+/g,''),badgeX,y+h*.71,clamp(h*.25,7,10),C.cream,'center',800,badgeWidth);
+      }else{
+        const minor=caption&&result?result.text.replace(/!+/g,''):
+          !caption&&!result&&!impact?(state.gameState<=states.POWER?'STEP '+(state.gameState+1)+'/3':standing+' LEFT'):null;
+        label(g,badge,badgeX,y+h*(minor?.35:.5),clamp(h*.28,8,11),C.goldLight,'center',900,left-12);
+        if(minor)label(g,minor,badgeX,y+h*.71,clamp(h*.26,7.5,10.5),C.cream,'center',800,left-12);
+      }
+      let words=String(caption||result?.text||impact?.text||hint).split(/\s+/),lines=[''];
+      g.font=`800 ${size}px "Trebuchet MS", Arial, sans-serif`;
+      for(const word of words){
+        const i=lines.length-1,joined=(lines[i]+' '+word).trim();
+        if(h>=26&&lines.length<2&&lines[i]&&g.measureText(joined).width>right)lines.push(word);
+        else lines[i]=joined;
+      }
+      const col=caption?C.cream:result?C.goldLight:impact?impact.color||C.cream:'#b9d4c3';
+      lines.forEach((lineText,i)=>label(g,lineText,x+left+pad,
+        y+h*.5+(i-(lines.length-1)*.5)*lineH,size,col,'left',800,right));
+      g.restore();
+    }
+
     function overlay(g,vp,state) {
+      if(vp.compact){
+        const result=vp.mode==='pin'?[...state.callouts].reverse().find(c=>/STRIKE|SPARE|TURKEY|GUTTER|NO PINS/.test(c.text)):null;
+        const name=result?result.text:vp.mode==='pin'?'PIN DECK':'LANE';
+        const h=18,w=result?Math.max(64,Math.min(vp.w*.47,name.length*5.5+14)):vp.mode==='pin'?64:49;
+        box(g,vp.x+5,vp.y+5,w,h,'#16353de8',result?'#dfb672':'#bfcaac',3,.8);
+        label(g,name,vp.x+5+w/2,vp.y+5+h/2,9,result?C.goldLight:C.cream,'center',800,w-8);
+        if(vp.mode==='pin'){
+          const n=state.pins.filter(p=>p.standing&&!p.snatched&&!p.cleared).length;
+          const cw=57;box(g,vp.x+vp.w-cw-5,vp.y+5,cw,h,'#16353de8','#dfc292',3,.8);
+          label(g,n+' LEFT',vp.x+vp.w-cw*.5-5,vp.y+5+h*.5,9.5,C.goldLight,'center',900,cw-7);
+        }else if(state.gameState===states.AIM||state.gameState===states.POWER){
+          const cw=72;box(g,vp.x+vp.w-cw-5,vp.y+5,cw,h,'#16353de8','#dfc292',3,.8);
+          label(g,'SHOT LINE',vp.x+vp.w-cw*.5-5,vp.y+5+h*.5,9,C.cream,'center',900,cw-8);
+        }
+        return;
+      }
       const name=vp.mode==='pin'?'PIN DECK':'APPROACH';
       const size=vp.h<225?10:11;
       const w=name.length*size*.62+23;
@@ -1818,10 +1916,13 @@
       ctx.clearRect(0,0,state.W,state.H);
       renderViewport(state.vpAlley,layers[0],state);
       renderViewport(state.vpPin,layers[1],state);
-      ctx.strokeStyle='#213f43';ctx.lineWidth=4;ctx.beginPath();
-      if(state.isPortrait){ctx.moveTo(0,state.vpAlley.y);ctx.lineTo(state.W,state.vpAlley.y);}
-      else{ctx.moveTo(state.vpPin.x,0);ctx.lineTo(state.vpPin.x,state.H);}
-      ctx.stroke();
+      if(state.vpRail)mobileRail(ctx,state.vpRail,state);
+      if(!state.vpRail||!state.isPortrait){
+        ctx.strokeStyle='#213f43';ctx.lineWidth=state.vpRail?3:4;ctx.beginPath();
+        if(state.isPortrait){ctx.moveTo(0,state.vpAlley.y);ctx.lineTo(state.W,state.vpAlley.y);}
+        else{ctx.moveTo(state.vpPin.x,0);ctx.lineTo(state.vpPin.x,state.vpPin.h);}
+        ctx.stroke();
+      }
     }
     return {draw, invalidate(){cacheKey='';layers=[];}};
   }

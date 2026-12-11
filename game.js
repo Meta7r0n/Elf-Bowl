@@ -11,6 +11,7 @@
   const menuDrawer = document.getElementById('menuDrawer');
   const ctx = canvas.getContext('2d');
   const Gfx = window.NorthPoleGraphics;
+  const Viewport = window.NorthPoleViewport;
   const Lodge = window.NorthPoleLodge;
   const LANE = {
     halfW: 1.55,
@@ -68,26 +69,35 @@
   if (motionQuery && motionQuery.addEventListener) {
     motionQuery.addEventListener('change', e => { reducedMotion = e.matches; redrawRequested = true; });
   }
-  let W = 0, H = 0, dpr = 1;
-  let isPortrait = false, vpAlley = null, vpPin = null;
-  let resizeObserver = null;
-  let redrawRequested = true;
+  let W=0,H=0,dpr=1;
+  let isPortrait=false,vpAlley=null,vpPin=null,vpRail=null,appViewport=null;
+  let resizeObserver=null,resizePending=false,redrawRequested=true;
 
-  function resizeCanvas() {
-    // The masthead and control deck have real layout space. Never project under them.
-    const rect = stage.getBoundingClientRect();
-    const width = Math.max(1, Math.round(rect.width)), height = Math.max(1, Math.round(rect.height));
-    // A bounded backing surface is especially useful on high-DPI phones.
-    const scale = Math.max(1, Math.min(window.devicePixelRatio || 1, 2, Math.sqrt(8e6/(width*height))));
-    if (width === W && height === H && scale === dpr) return;
-    W = width; H = height; dpr = scale;
-    canvas.width = Math.max(1, Math.round(W * dpr));
-    canvas.height = Math.max(1, Math.round(H * dpr));
-    ctx.setTransform(canvas.width / W, 0, 0, canvas.height / H, 0, 0);
-    const v = Gfx.layout(W, H, LANE);
-    isPortrait = v.portrait; vpAlley = v.alley; vpPin = v.pin;
-    renderer.invalidate();
-    redrawRequested = true;
+  function resizeCanvas(){
+    // First fit all fixed UI to the current visual viewport. Then measure
+    // the actual stage left over by header, safe areas and thumb controls.
+    const previous=appViewport,next=Viewport.measure(window,document,previous);
+    const layoutChanged=!previous||previous.profile!==next.profile;
+    if(!previous||previous.height!==next.height||previous.top!==next.top||layoutChanged)Viewport.apply(document,next);
+    appViewport=next;
+    const rect=stage.getBoundingClientRect();
+    const width=Math.max(1,Math.round(rect.width)),height=Math.max(1,Math.round(rect.height));
+    const scale=Math.max(1,Math.min(window.devicePixelRatio||1,2,Math.sqrt(8e6/(width*height))));
+    if(width===W&&height===H&&scale===dpr&&!layoutChanged)return;
+    // Never leave a finger/held nudge paired with a camera that just rotated.
+    if(W>0)releaseInput();
+    W=width;H=height;dpr=scale;
+    canvas.width=Math.max(1,Math.round(W*dpr));
+    canvas.height=Math.max(1,Math.round(H*dpr));
+    ctx.setTransform(canvas.width/W,0,0,canvas.height/H,0,0);
+    const v=Gfx.layout(W,H,LANE,next.profile,previous?.profile===next.profile?isPortrait:null);
+    isPortrait=v.portrait;vpAlley=v.alley;vpPin=v.pin;vpRail=v.rail;
+    renderer.invalidate();redrawRequested=true;
+  }
+  function scheduleResize(){
+    if(resizePending)return;
+    resizePending=true;
+    requestAnimationFrame(()=>{resizePending=false;resizeCanvas();});
   }
 
   function haptic(ms = 18) {
@@ -1298,22 +1308,42 @@
     card: document.getElementById('scoreStrip'), meter: document.getElementById('meterTrack'),
     cursor: document.getElementById('meterCursor'), meterLabel: document.getElementById('meterLabel')
   };
-  function syncSandboxBar() {
-    document.getElementById('sandboxBar').classList.toggle('visible',gameMode === 'sandbox' && !gameSettings.splashOpen);
-    gameShell.classList.toggle('practice',gameMode === 'sandbox');
+  const desktopGags=()=>[...document.querySelectorAll('#sandboxBar .sb-btn')];
+  const sheetGags=()=>[...document.querySelectorAll('#practiceGrid .practice-tile')];
+  function syncSandboxBar(){
+    const practice=gameMode==='sandbox';
+    document.getElementById('sandboxBar').classList.toggle('visible',practice&&!gameSettings.splashOpen);
+    gameShell.classList.toggle('practice',practice);
+    const scorecard=document.getElementById('btnScorecard');
+    scorecard.disabled=practice;
+    scorecard.setAttribute('aria-label',practice?'Practice mode':'Open match scorecard');
+    document.getElementById('btnPracticeRack').disabled=!practice;
+    document.getElementById('btnPracticeTools').disabled=!practice;
   }
 
-  function updateScoreUI() {
-    const records = calcUSBCFrames();
-    ui.frame.textContent = gameMode === 'sandbox' ? 'PRACTICE' : `${String(frameIndex+1).padStart(2,'0')} / 10`;
-    ui.total.textContent = gameMode === 'sandbox' ? '—' : String(getTotalScore());
-    ui.card.innerHTML = records.map((r,i) => `
-      <div class="score-cell${i===frameIndex && gameState!==STATE.GAMEOVER?' current':''}" aria-label="Frame ${i+1}, rolls ${r.boxes.filter(Boolean).join(' ')||'none'}, total ${r.total??'pending'}">
+  function scoreMarkup(records=calcUSBCFrames()){
+    return records.map((r,i)=>`
+      <div class="score-cell${i===frameIndex&&gameState!==STATE.GAMEOVER?' current':''}" aria-label="Frame ${i+1}, rolls ${r.boxes.filter(Boolean).join(' ')||'none'}, total ${r.total??'pending'}">
         <div class="score-frame">${i+1}</div>
         <div class="score-rolls">${r.boxes.map(b=>`<span>${b}</span>`).join('')}</div>
         <div class="score-total">${r.total??'&nbsp;'}</div>
       </div>`).join('');
   }
+  function updateScoreUI(){
+    const records=calcUSBCFrames(),score=getTotalScore();
+    ui.frame.textContent=gameMode==='sandbox'?'PRACTICE':`${String(frameIndex+1).padStart(2,'0')} / 10`;
+    ui.total.textContent=gameMode==='sandbox'?'—':String(score);
+    if(gameMode==='classic')document.getElementById('btnScorecard').setAttribute('aria-label',
+      `Frame ${frameIndex+1} of 10, score ${score}. Open full scorecard.`);
+    ui.card.innerHTML=scoreMarkup(records);
+  }
+  function renderScorecard(){
+    document.getElementById('sheetFrame').textContent=gameState===STATE.GAMEOVER?'DONE':ui.frame.textContent;
+    document.getElementById('sheetScore').textContent=String(getTotalScore());
+    document.getElementById('sheetStanding').textContent=String(pins.filter(p=>p.standing&&!p.cleared&&!p.snatched).length);
+    document.getElementById('scorecardGrid').innerHTML=scoreMarkup();
+  }
+
   let meterKey = '';
   function updateMeterUI() {
     let phase = 'waiting', pos = 0.5, readout = '';
@@ -1340,6 +1370,7 @@
     if(key===meterKey)return;
     meterKey=key;
     ui.meter.dataset.phase=phase;
+    document.getElementById('bottomBar').dataset.phase=phase;
     ui.cursor.style.left=`${pct}%`;
     ui.meterLabel.textContent=readout;
   }
@@ -1372,20 +1403,29 @@
       ui.button.textContent=gameState===STATE.PINSETTER?'RESETTING RACK…':'ROLLING…';
       ui.step.textContent=gameState===STATE.PINSETTER?'RACK SERVICE':'WATCH THE PIN DECK';
     }
-    document.querySelectorAll('#sandboxBar .sb-btn').forEach(b => {
-      b.disabled = b.dataset.gag !== 'rack' && gameState>STATE.POWER;
-      if(['bird','double-bird','belch','fart'].includes(b.dataset.gag))b.disabled ||= gameSettings.crudeness==='tame';
-      if(b.dataset.gag==='shuffle'||b.dataset.gag==='dodge'){
-        b.disabled ||= !ElfDirector.firstBall()||ElfDirector.used||
-          (b.dataset.gag==='shuffle'&&ElfDirector.forceDodge);
-        if(b.dataset.gag==='dodge'){
-          b.textContent=ElfDirector.forceDodge?'Dodge queued':'Dodge next';
-          b.setAttribute('aria-pressed',String(ElfDirector.forceDodge));
-        }
-      }
-    });
+    syncPracticeControls();
     updateScoreUI();
     updateMeterUI();
+  }
+
+  function practiceGagDisabled(g){
+    if(gameState>STATE.POWER&&g!=='rack')return true;
+    if(['bird','double-bird','belch','fart'].includes(g)&&gameSettings.crudeness==='tame')return true;
+    if(g==='shuffle'||g==='dodge')return !ElfDirector.firstBall()||ElfDirector.used||
+      (g==='shuffle'&&ElfDirector.forceDodge);
+    return false;
+  }
+  function syncPracticeControls(){
+    for(const b of [...desktopGags(),...sheetGags()]){
+      b.disabled=practiceGagDisabled(b.dataset.gag);
+      if(b.dataset.gag==='dodge'){
+        const label=ElfDirector.forceDodge?'Dodge queued':'Dodge next';
+        if(b.classList.contains('practice-tile'))document.getElementById('practiceDodgeLabel').textContent=label;
+        else b.textContent=label;
+        b.setAttribute('aria-pressed',String(ElfDirector.forceDodge));
+      }
+    }
+    document.getElementById('rackTileDetail').textContent=(moonSequence||ComedyDirector.bearEvent||practiceBearDemo)?'Queue after the gag':'Fresh ten elves';
   }
 
   function clearRackAnimation() {
@@ -2172,7 +2212,7 @@
   // =========================================================================
   function draw() {
     renderer.draw({
-      W, H, dpr, isPortrait, vpAlley, vpPin, reducedMotion, tick, gameState,
+      W, H, dpr, isPortrait, vpAlley, vpPin, vpRail, reducedMotion, tick, gameState,
       santaX, holdDir, aimVal, spinVal, powerVal, throwAnim, releaseAge, shakeTimer, shakeAmp,
       ball, pins, pinsetter, moonSequence, particles, callouts, snowFlakes, streak: strikeStreak,
       comedy: ComedyDirector, activeTaunt, santaReaction:SantaDirector.reaction, crudeness:gameSettings.crudeness, guide: buildShotGuide()
@@ -2196,16 +2236,22 @@
     menuDrawer.inert=!!modal||gameSettings.splashOpen;
     AudioSys.setScene(modal?.id==='wavModal'?'lab':gameSettings.splashOpen?'menu':open?'pause':'play');
     document.getElementById('menuBtn').setAttribute('aria-expanded',String(paused));
+    document.getElementById('btnScorecard').setAttribute('aria-expanded',String(modal?.id==='scorecardModal'));
+    document.getElementById('btnPracticeTools').setAttribute('aria-expanded',String(modal?.id==='practiceModal'));
     if (inputBlocked()) {
       holdDir = 0; draggingLane = false;
       AudioSys.stopRollSound();
     }
   }
-  function openModal(id) {
+  let modalReturnFocus=null;
+  function openModal(id,returnFocus=null) {
     AudioSys.init();AudioSys.playMenuTap();
     const previous=document.querySelector('.modal.open');
     if(previous&&previous.id!==id)previous.classList.remove('open');
-    document.getElementById(id).classList.add('open');
+    const panel=document.getElementById(id);
+    modalReturnFocus=returnFocus;
+    panel.classList.add('open');
+    if(panel.querySelector('.modal-card'))panel.querySelector('.modal-card').scrollTop=0;
     syncOverlayUI();
     const close = document.getElementById(id).querySelector('.close-btn');
     if (close) close.focus({preventScroll:true});
@@ -2215,8 +2261,9 @@
     document.getElementById(id).classList.remove('open');
     syncOverlayUI();
     const target = menuDrawer.classList.contains('open')?document.getElementById('btnResume'):
-      gameSettings.splashOpen ? document.getElementById('btnSplashPlay') : ui.button;
-    if(target && !target.disabled)target.focus({preventScroll:true});
+      gameSettings.splashOpen?document.getElementById('btnSplashPlay'):modalReturnFocus||ui.button;
+    modalReturnFocus=null;
+    if(target&&!target.disabled)target.focus({preventScroll:true});
   }
   function setDrawer(open) {
     if(menuDrawer.classList.contains('open')!==!!open)AudioSys.playMenuTap();
@@ -2333,55 +2380,68 @@
     prepNextTurn();
   }
 
-  // Sandbox Gag Quick-Trigger Buttons (#6)
-  document.querySelectorAll('#sandboxBar .sb-btn').forEach(btn => {
-    btn.addEventListener('click', () => {
-      if(inputBlocked() || gameMode !== 'sandbox')return;
-      AudioSys.init();
-      const g = btn.dataset.gag;
-      if (moonSequence) {
-        // Don't skip/restart the comedic beat even if Rack is tapped repeatedly.
-        if (g==='rack') {
-          moonSequence.next={kind:'practice-reset'};
-          updateMeterUI();
-        }
-        return;
+  // Desktop toolbar and the mobile toy-box sheet execute the same gag.
+  function runPracticeGag(g){
+    if(inputBlocked()||gameMode!=='sandbox'||practiceGagDisabled(g))return;
+    AudioSys.init();
+    if (moonSequence) {
+      // Don't skip/restart the comedic beat even if Rack is tapped repeatedly.
+      if (g==='rack') {
+        moonSequence.next={kind:'practice-reset'};
+        updateMeterUI();
       }
-      if(ComedyDirector.bearEvent||practiceBearDemo){
-        // An already-started rescue always gets its pickup and exit. The
-        // explicit practice Rack button queues a fresh rack afterward.
-        if(g==='rack'&&ComedyDirector.bearEvent)ComedyDirector.bearEvent.next={kind:'practice-reset'};
-        return;
-      }
-      if (gameState>STATE.POWER && g!=='rack')return;
-      const standing = pins.filter(p => p.standing && !p.cleared && !p.snatched);
-      if (g === 'bear') {
-        startPracticeBearDemo();
-      } else if(g==='shuffle'){
-        ElfDirector.startShuffle();
-      } else if(g==='dodge'){
-        if(ElfDirector.queueDodge())updateControlsUI();
-      } else if(['bird','double-bird','belch'].includes(g)){
-        BanterDirector.start(g,'demo');
-      } else if(g==='santa'){
-        SantaDirector.demo();
-      } else if(g==='sponsor'){
-        ComedyDirector.spawnSkyEvent('rudolph');
-      } else if (g === 'reindeer' || g === 'frog') {
-        ComedyDirector.spawnLaneEvent(g);
-      } else if (g === 'moon' && standing.length) {
-        beginMoonSequence({kind:'resume',state:gameState});
-      } else if (g === 'fart' && standing.length && gameSettings.crudeness!=='tame') {
-        BanterDirector.clear();
-        standing[0].gag = 'fart'; standing[0].gagTimer = 240;
-        standing.slice(1, 3).forEach(p => { p.gag = 'barf'; p.gagTimer = 240; });
-        AudioSys.playFart();
-        triggerTaunt('Who cut the cheese?', standing[0].id, true,{crude:true});
-      } else if (g === 'rack') {
-        resetPracticeRack();
-      }
-    });
+      return;
+    }
+    if(ComedyDirector.bearEvent||practiceBearDemo){
+      // An already-started rescue always gets its pickup and exit. The
+      // explicit practice Rack button queues a fresh rack afterward.
+      if(g==='rack'&&ComedyDirector.bearEvent)ComedyDirector.bearEvent.next={kind:'practice-reset'};
+      return;
+    }
+    if (gameState>STATE.POWER && g!=='rack')return;
+    const standing = pins.filter(p => p.standing && !p.cleared && !p.snatched);
+    if (g === 'bear') {
+      startPracticeBearDemo();
+    } else if(g==='shuffle'){
+      ElfDirector.startShuffle();
+    } else if(g==='dodge'){
+      if(ElfDirector.queueDodge())updateControlsUI();
+    } else if(['bird','double-bird','belch'].includes(g)){
+      BanterDirector.start(g,'demo');
+    } else if(g==='santa'){
+      SantaDirector.demo();
+    } else if(g==='sponsor'){
+      ComedyDirector.spawnSkyEvent('rudolph');
+    } else if (g === 'reindeer' || g === 'frog') {
+      ComedyDirector.spawnLaneEvent(g);
+    } else if (g === 'moon' && standing.length) {
+      beginMoonSequence({kind:'resume',state:gameState});
+    } else if (g === 'fart' && standing.length && gameSettings.crudeness!=='tame') {
+      BanterDirector.clear();
+      standing[0].gag = 'fart'; standing[0].gagTimer = 240;
+      standing.slice(1, 3).forEach(p => { p.gag = 'barf'; p.gagTimer = 240; });
+      AudioSys.playFart();
+      triggerTaunt('Who cut the cheese?', standing[0].id, true,{crude:true});
+    } else if (g === 'rack') {
+      resetPracticeRack();
+    }
+  }
+  for(const btn of desktopGags())btn.addEventListener('click',()=>runPracticeGag(btn.dataset.gag));
+  for(const btn of sheetGags())btn.addEventListener('click',()=>{
+    if(btn.disabled||!document.getElementById('practiceModal').classList.contains('open'))return;
+    closeModal('practiceModal');runPracticeGag(btn.dataset.gag);
   });
+  document.getElementById('btnPracticeRack').addEventListener('click',()=>runPracticeGag('rack'));
+  document.getElementById('btnPracticeTools').addEventListener('click',()=>{
+    if(inputBlocked()||gameMode!=='sandbox')return;
+    syncPracticeControls();openModal('practiceModal',document.getElementById('btnPracticeTools'));
+  });
+  document.getElementById('closePracticeBtn').addEventListener('click',()=>closeModal('practiceModal'));
+  document.getElementById('btnScorecard').addEventListener('click',()=>{
+    if(inputBlocked()||gameMode!=='classic')return;
+    renderScorecard();openModal('scorecardModal',document.getElementById('btnScorecard'));
+  });
+  document.getElementById('closeScorecardBtn').addEventListener('click',()=>closeModal('scorecardModal'));
 
   document.getElementById('optMusicBtn').addEventListener('click', () => {
     AudioSys.init();
@@ -2406,7 +2466,7 @@
         for(const p of pins)if(p.gag==='moon')p.pantsDown=!p.facingSanta&&!moonSequence.covered;
       }
       saveGameSettings();
-      syncOptionUI();
+      syncOptionUI();syncPracticeControls();
     });
   });
   document.querySelectorAll('#goreGroup .opt-pill').forEach(btn => {
@@ -2552,7 +2612,7 @@
   function bindHold(btnId, dir) {
     const el = document.getElementById(btnId);
     el.addEventListener('pointerdown', e => {
-      if (inputBlocked() || gameState>STATE.POWER || (e.button !== undefined && e.button !== 0)) return;
+      if (inputBlocked() || gameState>STATE.POWER || e.isPrimary===false || (e.button !== undefined && e.button !== 0)) return;
       e.preventDefault();
       holdDir=dir;
       if(el.setPointerCapture)try{el.setPointerCapture(e.pointerId);}catch(_){}
@@ -2583,12 +2643,12 @@
   }
   canvas.addEventListener('pointerdown',e=>{
     if (menuDrawer.classList.contains('open')) {setDrawer(false);return;}
-    if(inputBlocked() || gameState>STATE.POWER || draggingLane || (e.button!==undefined&&e.button!==0))return;
+    if(inputBlocked() || gameState>STATE.POWER || draggingLane || e.isPrimary===false || (e.button!==undefined&&e.button!==0))return;
     AudioSys.init();
     const r=canvas.getBoundingClientRect();
     const x=(e.clientX-r.left)*W/Math.max(1,r.width), y=(e.clientY-r.top)*H/Math.max(1,r.height);
     if(x<vpAlley.x||x>vpAlley.x+vpAlley.w||y<vpAlley.y||y>vpAlley.y+vpAlley.h)return;
-    draggingLane=true;dragPointer=e.pointerId;
+    e.preventDefault();draggingLane=true;dragPointer=e.pointerId;
     if(canvas.setPointerCapture)try{canvas.setPointerCapture(e.pointerId);}catch(_){}
     applyAlleyDrag(e.clientX);
   });
@@ -2602,10 +2662,10 @@
   canvas.addEventListener('lostpointercapture',releaseInput);
   window.addEventListener('blur',releaseInput);
   document.addEventListener('visibilitychange',()=>{
-    releaseInput();AudioSys.setHidden(document.hidden);
+    releaseInput();AudioSys.setHidden(document.hidden);if(!document.hidden)scheduleResize();
   });
   window.addEventListener('pagehide',()=>AudioSys.setHidden(true));
-  window.addEventListener('pageshow',()=>AudioSys.setHidden(document.hidden));
+  window.addEventListener('pageshow',()=>{AudioSys.setHidden(document.hidden);scheduleResize();});
 
   window.addEventListener('keydown',e=>{
     // Keep keyboard navigation within whichever full-screen panel owns input.
@@ -2674,22 +2734,27 @@
       requestAnimationFrame(gameLoop);
       return;
     }
-    acc += dt;
-    while (acc >= STEP) {
-      update();
-      acc -= STEP;
+    acc+=dt;
+    let stepped=false;
+    while(acc>=STEP){
+      update();acc-=STEP;stepped=true;
     }
-    draw();
-    redrawRequested = false;
+    // A 120 Hz phone does not need to redraw the same 60 Hz simulation
+    // frame twice. Resize or an explicit paint still gets a fresh frame.
+    if(stepped||redrawRequested){draw();redrawRequested=false;}
     requestAnimationFrame(gameLoop);
   }
 
   function initGame() {
     resizeCanvas();
-    window.addEventListener('resize',resizeCanvas);
-    if (window.visualViewport) window.visualViewport.addEventListener('resize',resizeCanvas);
-    if (typeof ResizeObserver !== 'undefined') {
-      resizeObserver = new ResizeObserver(resizeCanvas);
+    window.addEventListener('resize',scheduleResize);
+    window.addEventListener('orientationchange',scheduleResize);
+    if(window.visualViewport){
+      window.visualViewport.addEventListener('resize',scheduleResize);
+      window.visualViewport.addEventListener('scroll',scheduleResize);
+    }
+    if(typeof ResizeObserver!=='undefined'){
+      resizeObserver=new ResizeObserver(scheduleResize);
       resizeObserver.observe(stage);
     }
     syncOptionUI();

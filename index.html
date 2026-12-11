@@ -6,7 +6,9 @@
   <title>North Pole Strike! — Winter Arcade</title>
   <meta name="theme-color" content="#142f36" />
   <link rel="icon" href="assets/lane-mark.svg" type="image/svg+xml" />
-  <link rel="stylesheet" href="styles.css?v=audio01" />
+  <link rel="stylesheet" href="styles.css?v=mobile01" />
+  <link rel="stylesheet" href="mobile.css?v=mobile01" />
+  <script src="viewport.js?v=mobile01" defer></script>
 
 </head>
 <body>
@@ -17,9 +19,14 @@
           <img src="assets/lane-mark.svg" alt="" width="42" height="42" />
           <div class="brand-name"><small>WINTER ARCADE</small><strong>NORTH POLE <em>STRIKE!</em></strong></div>
         </div>
-        <div class="match-readouts" aria-label="Match status">
-          <div class="frame-readout"><small>FRAME</small><strong id="frameReadout">01 / 10</strong></div>
-          <div class="total-readout"><small>SCORE</small><strong id="totalScore">0</strong></div>
+        <button id="btnScorecard" class="match-readouts" type="button" aria-label="Open match scorecard" aria-controls="scorecardModal" aria-expanded="false">
+          <span class="frame-readout"><small>FRAME</small><strong id="frameReadout">01 / 10</strong></span>
+          <span class="total-readout"><small>SCORE</small><strong id="totalScore">0</strong></span>
+          <span class="scorecard-chevron" aria-hidden="true">›</span>
+        </button>
+        <div id="mobilePracticeControls" aria-label="Practice tools">
+          <button id="btnPracticeRack" type="button" aria-label="Reset practice rack"><span aria-hidden="true">↻</span><small>Rack</small></button>
+          <button id="btnPracticeTools" type="button" aria-controls="practiceModal" aria-expanded="false"><span aria-hidden="true">✦</span><small>Toy box</small></button>
         </div>
         <button id="menuBtn" type="button" aria-label="Pause menu" aria-controls="menuDrawer" aria-expanded="false"><span aria-hidden="true">☰</span><span>PAUSE</span></button>
       </div>
@@ -88,6 +95,46 @@
     </section>
   </div>
 
+  <!-- A tap on the compact match readout opens a genuinely readable card. -->
+  <div id="scorecardModal" class="modal" role="dialog" aria-modal="true" aria-label="Match scorecard">
+    <section class="modal-card scorecard-card">
+      <div class="modal-head">
+        <div><span class="eyebrow">LANE / TEN-FRAME MATCH</span><h2>Scorecard</h2></div>
+        <button id="closeScorecardBtn" class="close-btn" type="button">Back</button>
+      </div>
+      <div class="scorecard-summary"><div><small>FRAME</small><strong id="sheetFrame">01 / 10</strong></div><div><small>TOTAL SCORE</small><strong id="sheetScore">0</strong></div><div><small>STANDING</small><strong id="sheetStanding">10</strong></div></div>
+      <div id="scorecardGrid" class="scorecard-grid" aria-label="All ten bowling frames"></div>
+      <p class="panel-foot">The lane is paused while you read your scorecard. Back resumes the exact same shot.</p>
+    </section>
+  </div>
+
+  <!-- Mobile Practice sheet: no horizontal hunt through tiny gag buttons. -->
+  <div id="practiceModal" class="modal" role="dialog" aria-modal="true" aria-label="Practice toy box">
+    <section class="modal-card practice-card">
+      <div class="modal-head">
+        <div><span class="eyebrow">AFTER HOURS / FREE PLAY</span><h2>Toy box</h2></div>
+        <button id="closePracticeBtn" class="close-btn" type="button">Back</button>
+      </div>
+      <p class="practice-note">Choose a trick to return to the lane and see it in action. Nothing here changes your match score.</p>
+      <div id="practiceGrid" class="practice-grid">
+        <button class="practice-tile" data-gag="rack" type="button"><span aria-hidden="true">↻</span><strong>Reset rack</strong><small id="rackTileDetail">Fresh ten elves</small></button>
+        <button class="practice-tile" data-gag="santa" type="button"><span aria-hidden="true">★</span><strong>Santa reacts</strong><small>Boss's turn</small></button>
+        <button class="practice-tile" data-gag="sponsor" type="button"><span aria-hidden="true">✉</span><strong>Sponsor flyby</strong><small>Rudolph's ad</small></button>
+        <button class="practice-tile" data-gag="bear" type="button"><span aria-hidden="true">◆</span><strong>Bear demo</strong><small>Cleanup crew</small></button>
+        <button class="practice-tile" data-gag="shuffle" type="button"><span aria-hidden="true">⇆</span><strong>Shuffle</strong><small>Unsteady feet</small></button>
+        <button class="practice-tile" data-gag="dodge" type="button" aria-pressed="false"><span aria-hidden="true">↪</span><strong id="practiceDodgeLabel">Dodge next</strong><small>Queue a sidestep</small></button>
+        <button class="practice-tile" data-gag="moon" type="button"><span aria-hidden="true">☾</span><strong>Mooning</strong><small>Cheeky crew</small></button>
+        <button class="practice-tile" data-gag="bird" type="button"><span aria-hidden="true">!</span><strong>Bird</strong><small>One rude gesture</small></button>
+        <button class="practice-tile" data-gag="double-bird" type="button"><span aria-hidden="true">!!</span><strong>Double bird</strong><small>Twice the trouble</small></button>
+        <button class="practice-tile" data-gag="belch" type="button"><span aria-hidden="true">≈</span><strong>Burp</strong><small>Bad manners</small></button>
+        <button class="practice-tile" data-gag="fart" type="button"><span aria-hidden="true">~</span><strong>Misfire</strong><small>Spring malfunction</small></button>
+        <button class="practice-tile" data-gag="reindeer" type="button"><span aria-hidden="true">◇</span><strong>Deer toy</strong><small>Lane distraction</small></button>
+        <button class="practice-tile" data-gag="frog" type="button"><span aria-hidden="true">◉</span><strong>Spring toy</strong><small>Hopping trouble</small></button>
+      </div>
+      <p class="panel-foot">Some moves are only available on a fresh rack. Gentle mode still filters the rowdier ones.</p>
+    </section>
+  </div>
+
   <!-- Local Top-10 Leaderboard & End-of-Match Stats Modal (#6) -->
   <div id="lbModal" class="modal" role="dialog" aria-modal="true" aria-label="Scoreboard">
     <div class="modal-card records-card">
@@ -126,6 +173,7 @@
           <li><b>2. Aim &amp; Spin:</b> Watch the aim chevrons and dial hook curve with <code>↶</code>/<code>↷</code> (or drag the lane), then tap <b>LOCK AIM</b>.</li>
           <li><b>3. Power:</b> Tap <b>BOWL!!</b> when the power bar hits your sweet spot.</li>
           <li><b>Strike tip:</b> Aim just to either side of the front elf and use enough power. A dead-center hit can leave a split, and a glancing bump may only make an elf wobble.</li>
+          <li><b>Phone:</b> Both cameras stay visible. Tap the frame/score chip for the full scorecard, and use the Toy box in Practice. Rotate for a wider view with controls beside the lane.</li>
           <li><b>PC Keys:</b> <code>A/D</code> or <code>←/→</code> to move/spin, <code>Space</code> or <code>Enter</code> to lock &amp; bowl.</li>
         </ul>
       </div>
@@ -292,7 +340,7 @@
           </aside>
         </section>
       </div>
-      <footer class="lobby-footer"><span><i></i> OFFLINE ARCADE · NO REAL ADS</span><button id="btnLodgeAudio" class="lodge-audio-toggle" type="button" aria-pressed="false">♫ Enable sound</button><span>EB AUDIO / 01</span></footer>
+      <footer class="lobby-footer"><span><i></i> OFFLINE ARCADE · NO REAL ADS</span><button id="btnLodgeAudio" class="lodge-audio-toggle" type="button" aria-pressed="false">♫ Enable sound</button><span>EB MOBILE / 01</span></footer>
     </div>
   </div>
 
@@ -307,7 +355,7 @@
   <script src="assets/audio/santa.js?v=audio01" defer></script>
   <script src="assets/audio/radio.js?v=audio01" defer></script>
   <script src="audio.js?v=audio01" defer></script>
-  <script src="graphics.js?v=audio01" defer></script>
-  <script src="game.js?v=audio01" defer></script>
+  <script src="graphics.js?v=mobile01" defer></script>
+  <script src="game.js?v=mobile01" defer></script>
 </body>
 </html>

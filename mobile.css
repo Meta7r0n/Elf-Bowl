@@ -1,0 +1,288 @@
+/* EB MOBILE 01 — real handheld geometry and thumb ergonomics.
+   The original art, audio, palette and desktop layout remain in their modules.
+   The viewport bridge writes these two values from a single measured visual
+   viewport; dvh/vh are fallbacks before JavaScript starts. */
+:root {
+  --app-viewport-height: 100vh;
+  --app-viewport-top: 0px;
+}
+@supports (height: 100dvh) {
+  :root { --app-viewport-height: 100dvh; }
+}
+#gameShell {
+  position: fixed; top: var(--app-viewport-top); left: 0; right: 0;
+  height: var(--app-viewport-height);
+}
+#splashOverlay, #menuDrawer, .modal {
+  top: var(--app-viewport-top); bottom: auto;
+  height: var(--app-viewport-height); touch-action: pan-y pinch-zoom;
+}
+#mobilePracticeControls { display: none; }
+button.match-readouts {
+  border: 1px solid transparent; background: transparent; color: var(--ivory);
+  padding: 0 2px; border-radius: 7px; min-height: 42px;
+}
+button.match-readouts:not(:disabled):hover { border-color: #8ba69a; background: #23484a; }
+button.match-readouts > span:not(.scorecard-chevron) { display: flex; flex-direction: column; gap: 2px; flex: 0 0 auto; }
+button.match-readouts:disabled { cursor: default; }
+.scorecard-chevron { display: none; color: var(--gold); font: bold 21px/1 Georgia,serif; }
+.practice .scorecard-chevron { display: none; }
+
+/* Readable full scorecard and shared gadget sheet. */
+.scorecard-summary {
+  display: grid; grid-template-columns: repeat(3,minmax(0,1fr)); gap: 6px;
+  padding: 11px; margin: 4px 0 14px; background: #102d36;
+  border: 1px solid #7e95846b; border-radius: 8px; text-align: center;
+}
+.scorecard-summary > div { display: grid; gap: 5px; min-width: 0; }
+.scorecard-summary small { font-size: 10px; font-weight: 800; letter-spacing: .08em; color: var(--mint); }
+.scorecard-summary strong { color: var(--gold-light); font-size: clamp(19px,5vw,26px); font-variant-numeric: tabular-nums; }
+.scorecard-grid { display: grid; grid-template-columns: repeat(5,minmax(0,1fr)); gap: 6px; margin: 8px 0; }
+.scorecard-grid .score-cell {
+  grid-template-rows: 19px 25px 29px; border-radius: 5px; min-height: 73px;
+}
+.scorecard-grid .score-frame { font-size: 11px; padding-top: 4px; }
+.scorecard-grid .score-rolls span { font-size: clamp(10px,3vw,15px); }
+.scorecard-grid .score-total { font-size: clamp(14px,4vw,19px); }
+.practice-note { margin: 4px 0 12px; font-size: 13px; line-height: 1.5; color: var(--muted); }
+.practice-grid { display: grid; grid-template-columns: repeat(2,minmax(0,1fr)); gap: 8px; }
+.practice-tile {
+  min-height: 78px; min-width: 0; text-align: left; display: grid; align-content: center; gap: 3px;
+  border: 1px solid #78988b; border-radius: 8px; padding: 10px 12px;
+  background: linear-gradient(145deg,#355a54,#203e45); color: var(--ivory);
+}
+.practice-tile span { color: var(--gold); font: bold 18px/1 Georgia,serif; }
+.practice-tile strong { font-size: 14px; line-height: 1.15; overflow-wrap: anywhere; }
+.practice-tile small { font-size: 11px; color: var(--muted); line-height: 1.3; }
+.practice-tile[data-gag="rack"] { border-color: #e0ba78; background: linear-gradient(145deg,#6b533a,#3c4b44); }
+.practice-tile:disabled { opacity: .43; }
+.practice-tile:active:not(:disabled) { background: #6c5a40; }
+.practice-tile[aria-pressed="true"] { outline: 2px solid var(--gold); outline-offset: -2px; }
+
+/* The viewport bridge chooses a profile using full screen dimensions, not
+   stage aspect ratio. A short iPhone viewport remains a stacked phone view. */
+:root:is([data-layout="portrait"],[data-layout="landscape"]) #gameHeader {
+  padding: calc(4px + env(safe-area-inset-top,0px)) 8px 5px;
+  box-shadow: 0 2px 0 #101e28;
+}
+:root:is([data-layout="portrait"],[data-layout="landscape"]) .masthead {
+  display: grid; grid-template-columns: minmax(0,1fr) auto auto;
+  width: 100%; gap: 6px;
+}
+:root:is([data-layout="portrait"],[data-layout="landscape"]) .brand { min-width: 0; gap: 6px; }
+:root:is([data-layout="portrait"],[data-layout="landscape"]) .brand img { width: 31px; height: 31px; }
+:root:is([data-layout="portrait"],[data-layout="landscape"]) .brand-name { min-width: 0; white-space: normal; gap: 3px; }
+:root:is([data-layout="portrait"],[data-layout="landscape"]) .brand-name small { font-size: 8px; letter-spacing: .09em; }
+:root:is([data-layout="portrait"],[data-layout="landscape"]) .brand-name strong { font-size: clamp(12px,3.55vw,17px); line-height: 1.03; }
+:root:is([data-layout="portrait"],[data-layout="landscape"]) #menuBtn {
+  width: 46px; height: 46px; min-width: 46px; min-height: 46px; justify-content: center; padding: 6px;
+}
+:root:is([data-layout="portrait"],[data-layout="landscape"]) #menuBtn span:last-child { display: none; }
+:root:is([data-layout="portrait"],[data-layout="landscape"]) #scoreStrip,
+:root:is([data-layout="portrait"],[data-layout="landscape"]) #sandboxBar { display: none; }
+:root:is([data-layout="portrait"],[data-layout="landscape"]) button.match-readouts {
+  display: flex; gap: 9px; margin: 0; min-height: 46px; padding: 6px 8px;
+  border: 1px solid #79998b; background: #102e36; box-shadow: inset 0 1px 3px #091e26;
+}
+:root:is([data-layout="portrait"],[data-layout="landscape"]) .match-readouts small { font-size: 9px; letter-spacing: .075em; }
+:root:is([data-layout="portrait"],[data-layout="landscape"]) .match-readouts strong { font-size: 17px; line-height: 1.1; }
+:root:is([data-layout="portrait"],[data-layout="landscape"]) .scorecard-chevron { display: block; font-size: 16px; }
+:root:is([data-layout="portrait"],[data-layout="landscape"]) .practice #btnScorecard { display: none; }
+:root:is([data-layout="portrait"],[data-layout="landscape"]) .practice #mobilePracticeControls { display: flex; gap: 5px; align-items: center; }
+#mobilePracticeControls button {
+  min-width: 47px; min-height: 46px; padding: 4px 7px; display: grid; align-content: center; justify-items: center; gap: 3px;
+  border: 1px solid #8ba69a; border-radius: 7px; color: var(--ivory); background: #21464b;
+}
+#mobilePracticeControls button span { color: var(--gold-light); font-size: 18px; line-height: 1; }
+#mobilePracticeControls button small { font-size: 10px; line-height: 1.1; font-weight: 800; white-space: nowrap; }
+#mobilePracticeControls #btnPracticeRack { background: #6a553d; border-color: #d9b576; }
+#mobilePracticeControls #btnPracticeTools { min-width: 68px; }
+:root:is([data-layout="portrait"],[data-layout="landscape"]) #gameStage { min-width: 0; min-height: 0; }
+
+/* Portrait fingers never need to cover the view. Fixed-size deck avoids a
+   different height for every meter label (and therefore camera jumping). */
+:root[data-layout="portrait"] #bottomBar {
+  padding: 9px max(10px,2.6vw) calc(9px + env(safe-area-inset-bottom,0px));
+}
+:root[data-layout="portrait"] .control-info {
+  display: grid; grid-template-columns: minmax(0,1fr) minmax(0,auto);
+  align-items: center; gap: 7px; min-height: 17px; margin-bottom: 6px; font-size: 12px;
+}
+:root[data-layout="portrait"] #stepPill { white-space: normal; letter-spacing: .025em; line-height: 1.2; }
+:root[data-layout="portrait"] #meterLabel { white-space: nowrap; font-size: 11px; }
+:root[data-layout="portrait"] .meter-track { height: 14px; margin-bottom: 8px; border-radius: 7px; }
+:root[data-layout="portrait"] #meterCursor { width: 8px; }
+:root[data-layout="portrait"] .ctrl-row { gap: 8px; touch-action: none; }
+:root[data-layout="portrait"] .nudge-btn { flex: 0 0 clamp(54px,16vw,76px); font-size: 26px; }
+:root[data-layout="portrait"] .nudge-btn,
+:root[data-layout="portrait"] #actionBtn { min-height: 58px; touch-action: none; }
+:root[data-layout="portrait"] #actionBtn { min-width: 0; font-size: clamp(13px,3.7vw,17px); padding: 6px 7px; letter-spacing: .025em; }
+.nudge-btn { touch-action: none; }
+#bottomBar[data-phase="power"] #actionBtn { background: linear-gradient(#ffdfa0,#dfa45d); border-color: #fff1ce; }
+
+/* Landscape: protect height with a right-hand control rail instead of a
+   full-width footer. Both the approach and close-up use the freed height. */
+:root[data-layout="landscape"] #gameShell {
+  grid-template-columns: minmax(0,1fr) clamp(148px,23vw,218px);
+  grid-template-rows: auto minmax(0,1fr);
+  padding-bottom: env(safe-area-inset-bottom,0px);
+}
+:root[data-layout="landscape"] #gameHeader { grid-column: 1 / -1; grid-row: 1; }
+:root[data-layout="landscape"] #gameHeader .brand-name strong { font-size: 16px; }
+:root[data-layout="landscape"] #gameStage { grid-column: 1; grid-row: 2; }
+:root[data-layout="landscape"] #bottomBar {
+  grid-column: 2; grid-row: 2; min-height: 0; padding: 9px 10px;
+  border-top: 0; border-left: 2px solid #d8b47b; box-shadow: -3px 0 10px #142b3440;
+  display: flex; flex-direction: column; justify-content: center; justify-content: safe center; gap: 7px; overflow-y: auto; overscroll-behavior: contain;
+}
+:root[data-layout="landscape"] .control-info {
+  display: grid; text-align: left; gap: 5px; margin: 0;
+  font-size: 12px; width: 100%; min-height: 39px;
+}
+:root[data-layout="landscape"] #stepPill, :root[data-layout="landscape"] #meterLabel { white-space: normal; text-align: left; line-height: 1.2; }
+:root[data-layout="landscape"] .meter-track { width: 100%; height: 14px; flex-shrink: 0; margin: 0; }
+:root[data-layout="landscape"] .ctrl-row {
+  width: 100%; margin: 0; display: grid; grid-template-columns: repeat(2,minmax(0,1fr)); gap: 8px; touch-action: none;
+}
+:root[data-layout="landscape"] .nudge-btn { grid-row: 1; min-width: 0; width: 100%; min-height: 48px; touch-action: none; }
+:root[data-layout="landscape"] #actionBtn {
+  grid-column: 1 / -1; grid-row: 2; min-height: 64px; min-width: 0; padding: 8px 5px;
+  font-size: 14px; letter-spacing: .035em; touch-action: none;
+}
+@media (max-height: 290px) {
+  :root[data-layout="landscape"] #bottomBar { padding: 5px 6px; gap: 5px; }
+  :root[data-layout="landscape"] .control-info { min-height: 28px; font-size: 10px; gap: 3px; }
+  :root[data-layout="landscape"] .meter-track { height: 10px; }
+  :root[data-layout="landscape"] .ctrl-row { gap: 5px; }
+  :root[data-layout="landscape"] .nudge-btn, :root[data-layout="landscape"] #actionBtn { min-height: 44px; }
+}
+
+/* Full-bleed phone clubhouse; artwork is compact so the primary game choices
+   appear before auxiliary content. Everything below scrolls in one sheet. */
+:root[data-layout="portrait"] #splashOverlay {
+  padding: env(safe-area-inset-top,0px) env(safe-area-inset-right,0px) env(safe-area-inset-bottom,0px) env(safe-area-inset-left,0px);
+  align-items: stretch;
+}
+:root[data-layout="portrait"] .splash-card {
+  width: min(100%,650px); height: 100%; max-height: 100%; display: flex; flex-direction: column;
+  border: 0; border-radius: 0; padding: 0; overflow-y: auto; overscroll-behavior: contain;
+  -webkit-overflow-scrolling: touch;
+}
+:root[data-layout="portrait"] .lobby-topbar {
+  position: sticky; top: 0; z-index: 3; min-height: 54px; flex: 0 0 auto; padding: 8px 14px;
+}
+:root[data-layout="portrait"] .lobby-main { display: flex; flex-direction: column; flex: 1 0 auto; }
+:root[data-layout="portrait"] .splash-intro {
+  flex: 0 0 auto; min-height: clamp(150px,calc(var(--app-viewport-height) * .242),235px);
+  border-right: 0; border-bottom: 1px solid #c4a36b88;
+}
+:root[data-layout="portrait"] .lobby-art { object-position: 53% 57%; }
+:root[data-layout="portrait"] .hero-copy { padding: 14px 17px; }
+:root[data-layout="portrait"] .splash-title { font-size: clamp(30px,8.45vw,47px); margin-top: 8px; }
+:root[data-layout="portrait"] .hero-sub { font-size: 11px; max-width: 26ch; line-height: 1.3; margin-top: 7px; }
+:root[data-layout="portrait"] .hero-caption { padding: 8px 17px; }
+:root[data-layout="portrait"] .splash-actions { padding: 12px 14px 15px; gap: 9px; flex: 1 0 auto; justify-content: flex-start; }
+:root[data-layout="portrait"] .lobby-heading h2 { font-size: 27px; margin: 2px 0 3px; }
+:root[data-layout="portrait"] .lobby-heading p { font-size: 12px; min-height: 0; }
+:root[data-layout="portrait"] .mode-card { min-height: 72px; grid-template-columns: 41px minmax(0,1fr) auto; padding: 10px 11px; gap: 10px; }
+:root[data-layout="portrait"] .mode-icon { width: 40px; height: 40px; }
+:root[data-layout="portrait"] .mode-copy strong { font-size: 20px; }
+:root[data-layout="portrait"] .mode-copy > span { font-size: 11px; }
+:root[data-layout="portrait"] .menu-utilities { gap: 6px; margin-top: 2px; }
+:root[data-layout="portrait"] .utility-btn { min-width: 0; min-height: 59px; padding: 6px 3px; }
+:root[data-layout="portrait"] .utility-btn strong { white-space: normal; font-size: 11px; overflow-wrap: anywhere; text-align: center; }
+:root[data-layout="portrait"] .sponsor-card { margin-top: 0; min-width: 0; }
+:root[data-layout="portrait"] .sponsor-copy strong { font-size: 17px; overflow-wrap: anywhere; }
+:root[data-layout="portrait"] .lobby-footer { flex-shrink: 0; padding: 6px 13px; font-size: 9px; gap: 6px; }
+:root[data-layout="portrait"] .lodge-audio-toggle { min-height: 44px; padding: 6px 10px; font-size: 11px; letter-spacing: 0; }
+:root[data-layout="portrait"] .lobby-footer>span:last-child { display: none; }
+
+/* Landscape homes keep the art next to a vertically scrollable menu column;
+   the top bar and sound toggle never disappear under browser chrome. */
+:root[data-layout="landscape"] #splashOverlay {
+  padding: max(4px,env(safe-area-inset-top,0px)) max(6px,env(safe-area-inset-right,0px))
+    max(4px,env(safe-area-inset-bottom,0px)) max(6px,env(safe-area-inset-left,0px));
+  align-items: stretch;
+}
+:root[data-layout="landscape"] .splash-card {
+  height: 100%; width: min(100%,960px); display: grid; grid-template-rows: auto minmax(0,1fr) auto;
+  overflow: hidden; border-radius: 10px;
+}
+:root[data-layout="landscape"] .lobby-topbar { min-height: 43px; padding: 5px 13px; }
+:root[data-layout="landscape"] .lobby-main { min-height: 0; overflow: hidden; grid-template-columns: minmax(0,.92fr) minmax(0,1.08fr); }
+:root[data-layout="landscape"] .splash-intro { min-height: 0; height: 100%; }
+:root[data-layout="landscape"] .hero-copy { padding: 14px 15px; }
+:root[data-layout="landscape"] .splash-title { font-size: clamp(24px,3.7vw,40px); }
+:root[data-layout="landscape"] .hero-sub { display: none; }
+:root[data-layout="landscape"] .splash-actions {
+  min-height: 0; overflow-y: auto; overscroll-behavior: contain; -webkit-overflow-scrolling: touch;
+  justify-content: flex-start; padding: 8px 12px; gap: 7px;
+}
+:root[data-layout="landscape"] .splash-actions > * { flex-shrink: 0; }
+:root[data-layout="landscape"] .lodge-audio-toggle { min-height: 44px; }
+:root[data-layout="landscape"] .utility-btn { min-height: 48px; }
+:root[data-layout="landscape"] .lobby-footer { padding: 3px 12px; }
+
+/* Sheets have a sticky close row and real scrolling content, even while the
+   iOS keyboard covers part of the display. No body scroll in live gameplay. */
+:root:is([data-layout="portrait"],[data-layout="landscape"]) :is(.modal,#menuDrawer) {
+  align-items: stretch; padding: max(6px,env(safe-area-inset-top,0px)) max(6px,env(safe-area-inset-right,0px))
+    max(6px,env(safe-area-inset-bottom,0px)) max(6px,env(safe-area-inset-left,0px));
+}
+:root:is([data-layout="portrait"],[data-layout="landscape"]) :is(.modal-card,.pause-card) {
+  width: min(100%,620px); height: 100%; max-height: 100%; padding: 0 13px 15px;
+  border-radius: 12px; min-height: 0; overflow-y: auto; overflow-x: hidden; overscroll-behavior: contain; -webkit-overflow-scrolling: touch;
+}
+:root:is([data-layout="portrait"],[data-layout="landscape"]) :is(.modal-head,.pause-titlebar) {
+  position: sticky; top: 0; z-index: 3; margin: 0 -13px 12px; padding: 12px 13px;
+  background: #23454b; border-bottom: 1px solid #73988c7a; gap: 8px;
+}
+:root:is([data-layout="portrait"],[data-layout="landscape"]) :is(.modal-head,.pause-titlebar) > div { min-width: 0; }
+:root:is([data-layout="portrait"],[data-layout="landscape"]) :is(.modal-head,.pause-titlebar) h2 { font-size: 27px; }
+:root:is([data-layout="portrait"],[data-layout="landscape"]) .close-btn { flex-shrink: 0; min-width: 54px; min-height: 44px; }
+:root:is([data-layout="portrait"],[data-layout="landscape"]) .pause-action { min-width: 0; min-height: 65px; font-size: 14px; gap: 7px; }
+:root:is([data-layout="portrait"],[data-layout="landscape"]) .pause-action > span:last-child { min-width: 0; overflow-wrap: anywhere; }
+:root[data-layout="landscape"] .pause-grid { grid-template-columns: repeat(3,minmax(0,1fr)); }
+:root[data-layout="landscape"] .practice-grid { grid-template-columns: repeat(3,minmax(0,1fr)); }
+:root:is([data-layout="portrait"],[data-layout="landscape"]) .help-section { font-size: 14px; line-height: 1.55; }
+:root:is([data-layout="portrait"],[data-layout="landscape"]) .wav-btn { min-height: 44px; }
+:root:is([data-layout="portrait"],[data-layout="landscape"]) #wavModal input[type="range"] { min-height: 44px; touch-action: none; }
+:root:is([data-layout="portrait"],[data-layout="landscape"]) #wavModal .mixer-row { min-height: 44px; }
+:root:is([data-layout="portrait"],[data-layout="landscape"]) .mixer-footer { display: grid; grid-template-columns: repeat(2,minmax(0,1fr)); }
+:root:is([data-layout="portrait"],[data-layout="landscape"]) .sound-pad { min-height: 82px; }
+:root:is([data-layout="portrait"],[data-layout="landscape"]) .sound-pad strong { font-size: 13px; }
+:root:is([data-layout="portrait"],[data-layout="landscape"]) .sound-pad small { font-size: 11px; }
+:root:is([data-layout="portrait"],[data-layout="landscape"]) .modal .panel-foot { line-height: 1.5; }
+:root[data-layout="portrait"] .stats-grid { grid-template-columns: repeat(3,minmax(0,1fr)); }
+
+@media (max-width: 380px) {
+  :root[data-layout="portrait"] .brand img { width: 26px; height: 26px; }
+  :root[data-layout="portrait"] .brand-name small { display: none; }
+  :root[data-layout="portrait"] .brand-name strong { font-size: 13px; }
+  :root[data-layout="portrait"] .brand-name em { display: block; }
+  :root[data-layout="portrait"] button.match-readouts { gap: 6px; padding: 5px 6px; }
+  :root[data-layout="portrait"] .match-readouts small { font-size: 8px; }
+  :root[data-layout="portrait"] .match-readouts strong { font-size: 15px; }
+  :root[data-layout="portrait"] #bottomBar { padding-left: 9px; padding-right: 9px; }
+  :root[data-layout="portrait"] .control-info { font-size: 11px; gap: 4px; }
+  :root[data-layout="portrait"] #meterLabel { font-size: 10px; }
+  :root[data-layout="portrait"] .nudge-btn { flex-basis: 52px; }
+  :root[data-layout="portrait"] #actionBtn { font-size: 13px; }
+  :root[data-layout="portrait"] .splash-actions { padding: 10px 12px 13px; }
+  :root[data-layout="portrait"] .mode-copy strong { font-size: 18px; }
+  :root[data-layout="portrait"] .splash-intro { min-height: clamp(132px,calc(var(--app-viewport-height) * .24),190px); }
+  :root[data-layout="portrait"] .hero-sub { display: none; }
+  :root[data-layout="portrait"] .option-grid { grid-template-columns: 1fr; }
+  :root[data-layout="portrait"] .option-grid .opt-pill { display: grid; grid-template-columns: 83px minmax(0,1fr); min-height: 52px; align-items: center; gap: 10px; }
+  :root[data-layout="portrait"] .wav-slot { display: grid; grid-template-columns: minmax(0,1fr); }
+  :root[data-layout="portrait"] .wav-actions { display: grid; grid-template-columns: repeat(3,minmax(0,1fr)); }
+  :root[data-layout="portrait"] .scorecard-grid { gap: 3px; }
+  :root[data-layout="portrait"] .practice-tile { padding: 9px; }
+}
+@media (max-height: 550px) {
+  :root[data-layout="portrait"] .splash-intro { min-height: 126px; }
+  :root[data-layout="portrait"] .hero-sub { display: none; }
+  :root[data-layout="portrait"] .splash-actions { gap: 7px; }
+  :root[data-layout="portrait"] .nudge-btn, :root[data-layout="portrait"] #actionBtn { min-height: 52px; }
+  :root[data-layout="portrait"] .meter-track { height: 12px; margin-bottom: 6px; }
+}

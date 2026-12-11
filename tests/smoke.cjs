@@ -14,6 +14,7 @@ const source = fs.readFileSync(path.join(root,'game.js'),'utf8');
 const art = fs.readFileSync(path.join(root,'graphics.js'),'utf8');
 const lodge = fs.readFileSync(path.join(root,'lodge.js'),'utf8');
 const audio = fs.readFileSync(path.join(root,'audio.js'),'utf8');
+const viewport = fs.readFileSync(path.join(root,'viewport.js'),'utf8');
 
 function eventHost() {
   const listeners = new Map();
@@ -31,21 +32,21 @@ function classes(initial='') {
     contains(c){return list.has(c)},toggle(c,v){const next=v===undefined?!list.has(c):!!v;next?list.add(c):list.delete(c);return next;}};
 }
 function checkedCanvas(w = 1,h = 1) {
-  let depth = 0;
+  let depth = 0,clearCalls=0;
   const finite = (...args) => {
     for(const n of args)if(typeof n==='number')assert.ok(Number.isFinite(n),'non-finite canvas coordinate');
   };
   const g = {save(){depth++},restore(){assert.ok(depth>0,'unbalanced restore');depth--},setTransform:finite,
     translate:finite,rotate:finite,scale:finite,beginPath(){},closePath(){},fill(){},stroke(){},clip(){},
     moveTo:finite,lineTo:finite,quadraticCurveTo:finite,bezierCurveTo:finite,
-    rect:finite,roundRect:finite,fillRect:finite,clearRect:finite,strokeRect:finite,
+    rect:finite,roundRect:finite,fillRect:finite,clearRect(...args){finite(...args);clearCalls++;},strokeRect:finite,
     ellipse(x,y,rx,ry,...rest){finite(x,y,rx,ry,...rest);assert.ok(rx>=0&&ry>=0,'negative ellipse radius')},
     arc(x,y,r,...rest){finite(x,y,r,...rest);assert.ok(r>=0,'negative arc')},
     fillText:finite,strokeText:finite,measureText(s){return {width:String(s).length*7}},
     createLinearGradient(...args){finite(...args);return{addColorStop:finite}},
     createRadialGradient(...args){finite(...args);return{addColorStop:finite}},
     drawImage(...args){finite(...args.slice(1))},
-    get depth(){return depth}
+    get depth(){return depth},get clearCalls(){return clearCalls}
   };
   return {width:w,height:h,getContext(){return g}};
 }
@@ -69,7 +70,7 @@ function makeHarness(width,height,dpr=1,factory=checkedCanvas,initialSeed=5271,a
       setPointerCapture(){},
       querySelector(sel) {
         if(sel==='.close-btn'){
-          const close={lbModal:'closeLbBtn',helpModal:'closeHelpBtn',wavModal:'closeWavBtn',settingsModal:'closeSettingsBtn'}[id];
+          const close={lbModal:'closeLbBtn',helpModal:'closeHelpBtn',wavModal:'closeWavBtn',settingsModal:'closeSettingsBtn',scorecardModal:'closeScorecardBtn',practiceModal:'closePracticeBtn'}[id];
           if(close)return nodes.get(close);
         }
         // The audio mixer creates rows of controls at runtime.
@@ -85,6 +86,7 @@ function makeHarness(width,height,dpr=1,factory=checkedCanvas,initialSeed=5271,a
   }
   for(const [selector,filter] of [
     ['#sandboxBar .sb-btn',m=>/data-gag=/.test(m[2])],
+    ['#practiceGrid .practice-tile',m=>/data-gag=/.test(m[2])],
     ['#crudenessGroup .opt-pill',m=>/data-val="(tame|classic|uncensored)"/.test(m[2])&&/opt-pill/.test(m[2])],
     ['#goreGroup .opt-pill',m=>/data-val="(off|classic|extra)"/.test(m[2])&&/opt-pill/.test(m[2])],
   ]){
@@ -99,6 +101,7 @@ function makeHarness(width,height,dpr=1,factory=checkedCanvas,initialSeed=5271,a
   Object.assign(window,audioOptions.window||{});
   const motion={...eventHost(),matches:false};
   document={...eventHost(),hidden:false,readyState:'complete',activeElement:null,
+    documentElement:{dataset:{},style:{values:{},setProperty(k,v){this.values[k]=v;}}},
     getElementById:id=>nodes.get(id)||null,querySelectorAll:sel=>groups.get(sel)||[],
     querySelector:sel=>sel==='.modal.open'?[...nodes.values()].find(n=>n.classList?.contains('modal')&&n.classList.contains('open'))||null:null,
     createElement(tag){return tag==='canvas'?allocate(1,1):element(tag);}
@@ -117,13 +120,14 @@ function makeHarness(width,height,dpr=1,factory=checkedCanvas,initialSeed=5271,a
   assert.notEqual(artBoot,art,'renderer geometry test hook insertion failed');
   vm.runInContext(lodge,context,{filename:'lodge.js'});
   vm.runInContext(audio,context,{filename:'audio.js'});
+  vm.runInContext(viewport,context,{filename:'viewport.js'});
   vm.runInContext(artBoot,context,{filename:'graphics.js'});
   const boot=source.replace("  if (document.readyState === 'complete') initGame();",String.raw`
   globalThis.__test = {
     get:()=>({gameState,gameMode,frameIndex,rollInFrame,rolls,pins,ball,tick,santaX,aimVal,spinVal,
       powerVal,pinsBeforeRoll,holdDir,draggingLane,pinsetter,matchStats,guide:buildShotGuide(),
-      vpAlley,vpPin,W,H,inputBlocked:inputBlocked(),pendingScoreSave,ComedyDirector,ElfDirector,BanterDirector,SantaDirector,SponsorDirector,sessionStarted,activeTaunt,reducedMotion,moonSequence,practiceBearDemo,gameSettings}),
-    step:(n=1)=>{for(let i=0;i<n;i++){AudioSys.ctx?.testAdvance?.(1/60);update();}}, draw, resizeCanvas, AudioSys,
+      vpAlley,vpPin,vpRail,appViewport,W,H,inputBlocked:inputBlocked(),pendingScoreSave,ComedyDirector,ElfDirector,BanterDirector,SantaDirector,SponsorDirector,sessionStarted,activeTaunt,reducedMotion,moonSequence,practiceBearDemo,gameSettings}),
+    step:(n=1)=>{for(let i=0;i<n;i++){AudioSys.ctx?.testAdvance?.(1/60);update();}}, draw, resizeCanvas, AudioSys, loop:gameLoop,
     setShot:(x,aim,spin,power)=>{santaX=x;aimVal=aim;spinVal=spin;powerVal=power;},
     scoreFor:(r)=>{const saved=rolls;rolls=Array.from(r);const out={frames:calcUSBCFrames(),total:getTotalScore()};rolls=saved;return out;},
     artGeometry:renderer.testGeometry,
@@ -142,8 +146,11 @@ function makeHarness(width,height,dpr=1,factory=checkedCanvas,initialSeed=5271,a
   return {t,canvas,window,document,storage,nodes,motion,
     click(id){const e=nodes.get(id);assert.ok(e,'missing '+id);if(!e.disabled)e.fire('click');},
     sandbox(g){const el=groups.get('#sandboxBar .sb-btn').find(b=>b.dataset.gag===g);assert.ok(el);if(!el.disabled)el.fire('click');},
+    practiceTile(g){const el=groups.get('#practiceGrid .practice-tile').find(b=>b.dataset.gag===g);assert.ok(el);if(!el.disabled)el.fire('click');},
+    practiceTiles:()=>groups.get('#practiceGrid .practice-tile'),
     option(group,value){const el=groups.get('#'+group+' .opt-pill').find(b=>b.dataset.val===value);assert.ok(el);el.fire('click');},
-    resize(w,h,scale=dpr){rect.width=w;rect.height=h;window.devicePixelRatio=scale;t.resizeCanvas();},
+    resize(w,h,scale=dpr,viewWidth=w,viewHeight=h){rect.width=w;rect.height=h;window.devicePixelRatio=scale;window.innerWidth=viewWidth;window.innerHeight=viewHeight;t.resizeCanvas();},
+    setStageOffset(x,y){rect.left=x;rect.top=y;},
     draw, get surfaceCount(){return surfaceCount;}
   };
 }
