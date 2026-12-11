@@ -707,7 +707,7 @@
       g.drawImage(capSprite(col),-.36,-.405,.72,.55);
       g.restore();
     }
-    function face(g,pin,tick,back) {
+    function face(g,pin,tick,back,gesture=null) {
       const col=TOYS[pin.id%TOYS.length];
       if (back) {
         // Preserve the winding-key pose with tarnished hardware.
@@ -722,10 +722,11 @@
         g.restore();return;
       }
 
-      const startled=['scream','grabbed','headless','barf'].includes(pin.gag)||pin.movePose?.kind==='dodge'||(!pin.standing&&pin.fallAge<22);
+      const startled=(!gesture&&['scream','grabbed','headless','barf'].includes(pin.gag))||pin.movePose?.kind==='dodge'||(!pin.standing&&pin.fallAge<22);
       const fallen=!pin.standing&&pin.fallAge>22;
       const blink=pin.standing&&!startled&&(tick+pin.id*37)%263<7;
-      const pose=fallen?(startled?'fallen-startled':'fallen'):startled?'startled':blink?'blink':'idle';
+      const comic=gesture&&gesture.amount>.25&&['belch','raspberry'].includes(gesture.kind)?gesture.kind:null;
+      const pose=fallen?(startled?'fallen-startled':'fallen'):comic|| (startled?'startled':blink?'blink':'idle');
       g.drawImage(faceSprite(col,pose),-.32,-1.22,.64,.44);
     }
     function faceSprite(col,pose) {
@@ -830,7 +831,21 @@
       }
       if(col.id%3===2)line(g,[[cx-.034,-.883],[cx+.036,-.878]],'#865e4c',.009);
 
-      if(startled){
+      if(pose==='belch'||pose==='raspberry'){
+        // Two explicit crude mouth poses, not a generic open-mouth wave.
+        const tongue=pose==='raspberry';
+        ell(g,cx,-.916,tongue?.081:.086,tongue?.031:.052,'#4d3028',ELF_INK,.014,.10);
+        if(tongue){
+          g.beginPath();g.moveTo(cx-.043,-.914);
+          g.quadraticCurveTo(cx-.048,-.850,cx+.006,-.850);
+          g.quadraticCurveTo(cx+.050,-.852,cx+.043,-.916);g.closePath();
+          g.fillStyle='#bd7770';g.fill();g.lineWidth=.012;g.strokeStyle=ELF_INK;g.stroke();
+          line(g,[[cx+.002,-.909],[cx+.005,-.872]],'#814947',.009);
+        }else{
+          poly(g,[[cx-.058,-.943],[cx+.047,-.948],[cx+.048,-.926],[cx-.047,-.923]],'#e4d1a6',ELF_INK,.008);
+          ell(g,cx+.008,-.882,.041,.018,'#ad7464');
+        }
+      }else if(startled){
         // Existing panic pose; only its drawing layers are cached.
         g.beginPath();g.moveTo(cx-.048,-.931);g.quadraticCurveTo(cx+.013,-.950,cx+.055,-.923);
         g.quadraticCurveTo(cx+.064,-.873,cx-.041,-.886);g.closePath();
@@ -872,17 +887,39 @@
       faces.set(key,c);return c;
     }
 
-    function arms(g,pin,tick,col,quiet,move=null) {
+    function birdHand(g,col,extension) {
+      // The middle digit is the single long, raised finger; index, ring
+      // and little finger curl over the worn fingerless work glove.
+      poly(g,[[-.062,.066],[.065,.059],[.072,-.006],[-.069,-.010]],col.scarf,ELF_INK,.013);
+      box(g,-.077,-.056,.151,.116,'#78614a',ELF_INK,.033,.015);
+      box(g,-.023,-.064-.173*extension,.046,.065+.173*extension,col.skin,ELF_INK,.022,.012);
+      line(g,[[.004,-.073-.128*extension],[.004,-.070-.045*extension]],'#e0b68c',.009);
+      ell(g,-.052,-.039,.029,.035,col.skin,ELF_INK,.010,-.18);
+      ell(g,.048,-.037,.027,.033,col.skin,ELF_INK,.010,.15);
+      ell(g,.079,-.022,.022,.026,col.skinShade,ELF_INK,.010,.20);
+      ell(g,-.026,.010,.054,.027,col.skin,ELF_INK,.012,-.33);
+      line(g,[[-.052,.039],[.038,.039]],'#b69b77',.010);
+    }
+    function rudePose(pin,state,moon,move) {
+      if(!pin.standing||!pin.gesture||state.crudeness==='tame'||moon||move||
+        pin.gag==='headless'||(pin.gag==='grabbed'&&state.pinsetter.liftY>.7))return null;
+      const r=pin.gesture,age=r.total-r.ticks;
+      return {...r,amount:state.reducedMotion?1:smooth(Math.min(age/9,r.ticks/12)),
+        wag:state.reducedMotion?0:Math.sin(age*.25)*.075};
+    }
+    function arms(g,pin,tick,col,quiet,move=null,gesture=null) {
       // Same arm joints, timing and gag states as the foundation release.
-      const excited = ['scream','grabbed','headless','dance','bird','barf'].includes(pin.gag) || (!pin.standing && pin.fallAge<40);
+      const excited = ['scream','grabbed','headless','dance','barf'].includes(pin.gag) || (!pin.standing && pin.fallAge<40);
       for (const side of [-1,1]) {
         let a = .14 + (quiet?0:Math.sin(tick*.053+pin.id*1.41+side)*.08);
         if (excited) a = 1.25 + Math.sin(tick*.18 + pin.id + side)*.52;
         if (pin.gag === 'sign' && side === 1) a = 1.2;
         if (!pin.standing && pin.fallAge > 40) a = .25;
         if(move)a=.25+move.flail*(.86+Math.sin(tick*.25+side*1.2)*.36);
-        const x = side*(.17+.21*Math.sin(a)), y = -.72+.21*Math.cos(a);
-        const joint=[side*.235,-.68];
+        const rude=gesture&&(gesture.kind==='double-bird'||(gesture.kind==='bird'&&gesture.side===side));
+        const q=rude?gesture.amount:0;
+        const x = side*mix(.17+.21*Math.sin(a),.435,q), y = mix(-.72+.21*Math.cos(a),-.935,q);
+        const joint=[side*mix(.235,.324,q),mix(-.68,-.675,q)];
         line(g,[[side*.16,-.73],joint,[x,y]],ELF_INK,.111);
         line(g,[[side*.16,-.73],joint,[x,y]],col.coat,.078);
         line(g,[[joint[0]-side*.023,joint[1]-.025],[joint[0]+side*.022,joint[1]+.015]],col.light,.014);
@@ -890,6 +927,12 @@
         // Frayed cuff and fingerless work glove with a thumb, not a perfect bead.
         const dx=x-joint[0],dy=y-joint[1],r=Math.atan2(dy,dx)-Math.PI/2;
         g.save();g.translate(x,y);g.rotate(r);
+        if(rude){
+          // Rotate back to a front-facing hand so the raised middle finger
+          // reads upright in the pin camera, not as another waving arm.
+          g.rotate(-r+gesture.wag*side*q);g.scale(side,1);
+          birdHand(g,col,q);g.restore();continue;
+        }
         poly(g,[[-.047,-.060],[-.035,-.074],[.041,-.067],[.048,-.035],
           [.016,-.042],[-.011,-.029],[-.041,-.036]],col.scarf,ELF_INK,.012);
         ell(g,0,.006,.046,.054,'#77614c',ELF_INK,.014,.15);
@@ -919,6 +962,14 @@
       };
     }
 
+    function jawCarryPose(rest,carry) {
+      const oldX=rest.x+Math.sin(rest.tilt)*carry.grip*rest.s;
+      const oldY=rest.y-Math.cos(rest.tilt)*carry.grip*rest.s;
+      const s=mix(rest.s,carry.s,carry.amount);
+      const tilt=rest.tilt+Math.atan2(Math.sin(carry.tilt-rest.tilt),Math.cos(carry.tilt-rest.tilt))*carry.amount;
+      const gripX=mix(oldX,carry.jawX,carry.attach),gripY=mix(oldY,carry.jawY,carry.attach);
+      return {x:gripX-Math.sin(tilt)*carry.grip*s,y:gripY+Math.cos(tilt)*carry.grip*s,s,tilt};
+    }
     function toy(g,pin,vp,state,carry=null) {
       if ((pin.cleared || pin.snatched) && !carry) return;
       const quiet = state.reducedMotion, tick = state.tick;
@@ -926,9 +977,13 @@
       const colIndex = pin.id % TOYS.length, col = TOYS[colIndex];
       const moon=moonPose(pin,state);
       const move=pin.standing&&!quiet&&!moon?pin.movePose:null;
+      const gesture=rudePose(pin,state,moon,pin.movePose);
+      const gross=pin.standing&&state.crudeness!=='tame'&&!moon?
+        (gesture?.kind==='gas'||pin.gag==='fart'?'fart':pin.gag==='barf'?'barf':
+          gesture?.kind==='belch'?'belch':gesture?.kind==='raspberry'?'raspberry':null):null;
       const lift = pin.standing && state.pinsetter.active ? state.pinsetter.liftY * .32 : 0;
-      const dance = pin.standing && !move && pin.gag === 'dance' ? Math.abs(Math.sin(tick*.14 + pin.id))*.13 : 0;
-      const misfire = pin.standing && !move && pin.gag === 'fart' ? Math.abs(Math.sin(tick*.18 + pin.id))*.18 : 0;
+      const dance = pin.standing && !move && !gesture && pin.gag === 'dance' ? Math.abs(Math.sin(tick*.14 + pin.id))*.13 : 0;
+      const misfire = !move && gross==='fart' ? Math.abs(Math.sin(tick*.18 + pin.id))*.15 : 0;
       const bob = pin.standing && !quiet && !moon ? Math.sin(tick*.045 + pin.wobblePhase)*.014 + .014 : 0;
       const hop = quiet ? 0 : dance+misfire+bob+(move?.hop||0);
       let vx=pin.x, vz=pin.z, vy=pin.y;
@@ -964,12 +1019,12 @@
         }
       }
       // Handoff starts at the very same projected resting pose in both
-      // cameras, then moves this elf into the bear's paws (no duplicate).
+      // cameras, then moves this elf into the bear's jaws (no duplicate).
       if(carry){
-        p.x=mix(p.x,carry.x,carry.amount);
-        p.y=mix(p.y,carry.y,carry.amount);
-        p.s=mix(p.s,carry.s,carry.amount);
-        tilt=mix(tilt,carry.tilt,carry.amount);
+        // Resolve the short rest-to-jaw alignment first, then keep the
+        // actual point on the coat locked in the moving jaws as they lift.
+        const next=jawCarryPose({...p,tilt},carry);
+        p.x=next.x;p.y=next.y;p.s=next.s;tilt=next.tilt;
       }
       const margin=p.s*(carry?2:1);
       if (p.s < 4 || p.x < vp.x-margin || p.x > vp.x+vp.w+margin || p.y > vp.y+vp.h+p.s*1.5) return;
@@ -985,10 +1040,10 @@
         g.scale(1+moon.bend*.05,1-moon.bend*.15);
         g.drawImage(moonBody(colIndex,moon.covered),-.44,-1.37,.88,1.43);
       }else{
-        arms(g,pin,tick,col,quiet,move);
+        arms(g,pin,tick,col,quiet,move,gesture);
         if(move)elfLegs(g,col,move);
         g.drawImage(toyBody(colIndex,false,!move),-.44,-1.37,.88,1.43);
-        face(g,pin,tick,false);
+        face(g,pin,tick,false,gesture);
       }
       // Restore a popped cap with a spring, rather than a missing character.
       const liftCap = pin.headLiftY ? pin.headLiftY * .21 : 0;
@@ -1004,15 +1059,24 @@
         line(g,[[-.078,-.277],[-.067,-.220]],'#8d7859',.009);
         label(g,pin.id+1,.006,-.247,.068,ELF_INK,'center',900,.16);
       }
-      if (pin.gag==='sign' && pin.standing && vp.mode==='pin') {
+      if (pin.gag==='sign' && pin.standing && !gesture && vp.mode==='pin') {
         line(g,[[.28,-.71],[.42,-1.41]],C.ink,.026);
         poly(g,[[.42,-1.41],[.77,-1.34],[.65,-1.18],[.385,-1.23]],C.cream,C.ink,.015);
         label(g,'ROLL!',.567,-1.30,.073,C.wine,'center',900,.25);
       }
-      if ((pin.gag==='fart'||pin.gag==='barf') && pin.standing) {
-        for(let j=0;j<3;j++) {
-          const t = ((tick+j*12+pin.id*4)%36)/36;
-          ell(g,(pin.gag==='fart'?-.30:.28)+(j-1)*.075,(pin.gag==='fart'?-.21:-.76)-t*.38,.085*(1-t)+.018,.063*(1-t)+.012,`rgba(244,224,180,${(1-t)*.85})`,null);
+      if(gross){
+        // Stylized, greenish stink clouds and burp rings rather than the
+        // old identical pale spring puff. No physical movement or damage.
+        const side=pin.x<-.02?-1:1,fromY=gross==='fart'?-.21:-.91;
+        const num=gross==='fart'?5:gross==='barf'?4:3;
+        for(let j=0;j<num;j++){
+          const t=quiet?(.16+j*.14):((tick+j*9+pin.id*4)%45)/45;
+          const x=side*((gross==='fart'?.28:.17)+t*(gross==='fart'?.52:.36));
+          const y=fromY-t*(gross==='barf'?-.18:.24)+Math.sin(j*1.7)*.045;
+          const r=(gross==='fart'?.055:.027)+t*(gross==='fart'?.068:.042);
+          ell(g,x,y,r,r*.72,`rgba(160,168,84,${(1-t)*.72})`,
+            `rgba(98,115,53,${(1-t)*.56})`,.01);
+          if(gross==='fart'&&j%2===0)ell(g,x-r*.3,y-r*.4,r*.56,r*.45,`rgba(208,205,123,${(1-t)*.64})`);
         }
       }
       if (!pin.standing && !carry && age<66 && vp.mode==='pin') {
@@ -1197,95 +1261,166 @@
       }
       g.restore();
     }
+    function polarBearPose(b,state) {
+      const quiet=state.reducedMotion,walking=b.phase!=='lift';
+      const travel=b.phase==='approach'?clamp(b.elapsed/b.approach,0,1):
+        b.phase==='exit'?clamp((b.elapsed-b.approach-b.lift)/b.exit,0,1):0;
+      const pace=walking&&!quiet?Math.pow(Math.max(0,Math.sin(travel*Math.PI)),.6):0;
+      const gait=Math.abs(b.x-b.entryX)*TAU/.94;
+      const reach=b.phase==='approach'?smooth((b.elapsed-b.approach+13)/13):
+        b.phase==='lift'?1-b.liftProgress:0;
+      const backBob=quiet?0:Math.sin(gait*2)*.022*pace;
+      const headX=.76+.04*reach,headY=-.80+.43*reach+backBob;
+      const pitch=.43*reach+(quiet?0:Math.sin(gait)*.025*pace);
+      const gap=b.grabbed?.115+.065*(1-b.liftProgress):.012+.16*reach;
+      // This point is shared by the actual mouth art and the carried elf.
+      // The target is the coat/scruff between the upper and lower jaws.
+      const gx=.34,gy=.088+gap*.43;
+      return {quiet,gait,pace,reach,backBob,headX,headY,pitch,gap,
+        biteX:headX+gx*Math.cos(pitch)-gy*Math.sin(pitch),
+        biteY:headY+gx*Math.sin(pitch)+gy*Math.cos(pitch)};
+    }
+    function bearCargoPose(b,p,pose) {
+      const U=p.s*1.01;
+      return {
+        amount:b.liftProgress,attach:smooth((b.elapsed-b.approach)/8),
+        jawX:p.x+b.dir*U*pose.biteX,jawY:p.y+U*pose.biteY,
+        grip:.64,s:p.s*.98,
+        tilt:b.dir*(Math.PI*.51)+(pose.quiet?0:Math.sin(pose.gait)*.085*pose.pace)
+      };
+    }
+    function bearLeg(g,hip,phase,far,pose) {
+      const fur=far?'#aabcb7':'#e4e5d5';
+      const wave=pose.gait+phase,step=Math.sin(wave)*.205*pose.pace;
+      const raised=Math.max(0,Math.cos(wave))*.095*pose.pace;
+      const fore=hip>0,bend=fore?-.075:.13;
+      const footX=hip+step+(far?-.055:.025),footY=-.063-raised;
+      const hipY=(fore?-.635:-.545)+pose.backBob+(fore?pose.reach*.07:0);
+      const knee=[hip+bend+step*.47,-.29-raised*.55+(fore?pose.reach*.045:0)];
+      line(g,[[hip,hipY],knee,[footX,footY-.04]],C.ink,fore?.235:.266);
+      line(g,[[hip,hipY],knee,[footX,footY-.04]],fur,fore?.190:.220);
+      ell(g,footX+.061,footY,.164,.083,far?'#9eb2ac':'#d6dcd0',C.ink,.021);
+      if(!far){
+        for(let i=0;i<3;i++)line(g,[[footX+.105+i*.027,footY-.020],[footX+.120+i*.027,footY+.031]],'#69827e',.010);
+        line(g,[[knee[0]-.025,knee[1]-.105],[knee[0]-.015,knee[1]-.040]],'#a5b6aa',.014);
+      }
+    }
+    function bearLowerJaw(g,pose,foreground=false) {
+      const gap=pose.gap;
+      g.beginPath();g.moveTo(-.071,.090);
+      g.quadraticCurveTo(.118,.175+gap,.355,.160+gap);
+      g.quadraticCurveTo(.496,.142+gap,.497,.092+gap);
+      g.quadraticCurveTo(.398,.101+gap,.299,.098+gap);
+      g.quadraticCurveTo(.111,.089+gap,-.013,.068);g.closePath();
+      g.fillStyle=foreground?'#d6dacc':'#b6c5bd';
+      g.fill();g.strokeStyle=C.ink;g.lineWidth=.022;g.stroke();
+      // A closure crease and one blunt little teeth shape read as a grip
+      // on the fabric, not as an injury or a second object in its mouth.
+      if(gap>.085)poly(g,[[.276,.119+gap],[.316,.116+gap],[.297,.077+gap]],'#f5ebd3',C.ink,.009);
+    }
+    function bearUpperMuzzle(g,pose) {
+      g.beginPath();g.moveTo(-.005,-.165);
+      g.quadraticCurveTo(.083,-.183,.158,-.142);
+      g.quadraticCurveTo(.321,-.121,.502,-.058);
+      g.quadraticCurveTo(.563,-.032,.535,.041);
+      g.quadraticCurveTo(.492,.093,.377,.098);
+      g.quadraticCurveTo(.200,.119,.072,.084);
+      g.quadraticCurveTo(-.030,.048,-.045,-.041);g.closePath();
+      g.fillStyle=shade(g,.14,-.15,.36,.10,[[0,'#f4eedc'],[.68,'#e5e6d6'],[1,'#cdd8cc']]);
+      g.fill();g.strokeStyle=C.ink;g.lineWidth=.024;g.stroke();
+      ell(g,.508,-.018,.087,.060,'#2b4146',C.ink,.014,.14);
+      ell(g,.485,-.041,.022,.013,'#a3b4ac',null);
+      line(g,[[.478,.063],[.400,.078],[.299,.079]],'#435955',.018);
+      if(pose.gap>.085)poly(g,[[.368,.078],[.411,.085],[.384,.126]],'#fbefd7',C.ink,.009);
+      for(const [x,y] of [[.255,.030],[.299,.040],[.337,.026]])ell(g,x,y,.008,.007,'#8b9c94');
+    }
     function bearRescue(g,b,vp,state) {
-      const p=projectToVP(b.x,0,b.z,vp), U=p.s*.98;
-      if(p.x<vp.x-U*2.2||p.x>vp.x+vp.w+U*2.2)return;
-      const quiet=state.reducedMotion, walking=b.phase!=='lift';
-      const gait=walking&&!quiet?Math.sin(b.elapsed*.25):0;
-      const crouch=b.phase==='approach'?smooth((b.elapsed-b.approach+10)/10)*.19:
-        b.phase==='lift'?(1-b.liftProgress)*.19:0;
-      const torso=crouch-Math.abs(gait)*.027;
-      const coat='#dce0d3', shadeFur='#a7b9b1', lightFur='#f2ebd6', paw='#d6dbcc';
+      const p=projectToVP(b.x,0,b.z,vp),U=p.s*1.01;
+      if(p.x<vp.x-U*3||p.x>vp.x+vp.w+U*3)return;
+      const pose=polarBearPose(b,state);
+      const {backBob,reach,headX,headY,pitch}=pose;
       const alpha=clamp(b.elapsed/6,0,1)*clamp((b.total-b.elapsed)/8,0,1);
-
       g.save();g.globalAlpha=alpha;
-      shadowAt(g,p.x,p.y,U,.59,.12,.27);
+      shadowAt(g,p.x,p.y,U,1.02,.15,.27);
       g.save();g.translate(p.x,p.y);g.scale(U*b.dir,U);
-      // Bumbling, scarfed lodge attendant: a waddling gait and real paws,
-      // not the old cart that produced an unrelated spare toy.
-      for(const side of [-1,1]){
-        const stride=side*gait*.17, raised=Math.max(0,side*gait)*.057;
-        const footX=side*.19+stride, footY=-.055-raised;
-        line(g,[[side*.18,-.38+torso],[footX-.035,-.20-raised],[footX,footY-.03]],C.ink,.248);
-        line(g,[[side*.18,-.38+torso],[footX-.035,-.20-raised],[footX,footY-.03]],side<0?shadeFur:coat,.202);
-        ell(g,footX+.055,footY,.154,.079,side<0?shadeFur:paw,C.ink,.023);
-        for(let j=0;j<3;j++)line(g,[[footX+.105+j*.025,footY-.042],[footX+.11+j*.025,footY+.014]],'#7a8980',.010);
+      // Original long-bodied polar bear silhouette, with all four paws
+      // walking. Two far legs are layered behind the torso.
+      bearLeg(g,-.62,0,true,pose);
+      bearLeg(g,.48,Math.PI*.50,true,pose);
+      g.save();g.translate(0,backBob);
+      ell(g,-.876,-.623,.145,.095,'#c4d3c9',C.ink,.022,.23);
+      g.beginPath();g.moveTo(-.868,-.454);
+      g.bezierCurveTo(-1.02,-.61,-.87,-.877,-.600,-.932);
+      g.bezierCurveTo(-.324,-1.00,.126,-.957,.319,-1.019);
+      g.bezierCurveTo(.574,-1.058,.729,-.872,.710,-.632);
+      g.quadraticCurveTo(.729,-.481,.496,-.360);
+      g.quadraticCurveTo(.196,-.295,-.089,-.382);
+      g.quadraticCurveTo(-.472,-.337,-.636,-.383);
+      g.quadraticCurveTo(-.803,-.364,-.868,-.454);g.closePath();
+      g.fillStyle=shade(g,-.12,-1.05,-.10,-.29,[[0,'#faf1dc'],[.40,'#e2e4d4'],[1,'#a8bdb3']]);
+      g.fill();g.strokeStyle=C.ink;g.lineWidth=.029;g.stroke();
+      ell(g,-.36,-.600,.39,.218,'#e7e9d862',null,1,.04);
+      // Tufts and uneven fur strokes give the animal a weathered hand-drawn
+      // look in the same muted palette as its ragged prey.
+      for(const [x,y,l] of [[-.77,-.73,.06],[-.65,-.82,.08],[-.43,-.84,.065],[-.24,-.75,.09],
+        [.02,-.79,.075],[.28,-.86,.06],[.50,-.74,.065],[-.51,-.43,.05],[-.07,-.43,.06],[.32,-.43,.07]]){
+        line(g,[[x,y],[x-l*.38,y+.025],[x+l*.12,y+.047]],'#839f9669',.014);
       }
-      g.save();g.translate(0,torso);
-      ell(g,-.398,-.49,.14,.125,shadeFur,C.ink,.024);
-      // Heavy curved body, a worn coat of fur and a round belly.
-      ell(g,-.055,-.64,.421,.526,shadeFur,C.ink,.026,-.085);
-      ell(g,-.012,-.69,.394,.495,coat,C.ink,.023,-.07);
-      ell(g,.085,-.616,.275,.372,'#ebe8d5',null,1,-.12);
-      for(const [x,y] of [[-.28,-.85],[-.32,-.74],[-.30,-.56],[-.20,-.34],[.20,-.48]]){
-        line(g,[[x-.041,y-.026],[x-.003,y+.010],[x+.025,y-.018]],'#829b935e',.014);
-      }
-      // Far paw reaches under the cargo; the foreground paw is painted
-      // after the lifted elf so the gesture reads as an actual grasp.
-      const farY=b.grabbed?-.64+.47*(1-b.liftProgress):-.55-gait*.09;
-      line(g,[[.18,-.90],[.42,-.72],[.47,farY]],C.ink,.22);
-      line(g,[[.18,-.90],[.42,-.72],[.47,farY]],shadeFur,.175);
-      ell(g,.48,farY,.105,.109,paw,C.ink,.021);
-      // Shaggy cheeks and small, uneven ears give the bear the same
-      // illustrated winter-lodge character as the elf crew.
-      ell(g,-.08,-1.41,.128,.132,coat,C.ink,.024,-.18);
-      ell(g,.30,-1.48,.117,.125,coat,C.ink,.024,.19);
-      ell(g,-.08,-1.405,.067,.078,'#b8baba');
-      ell(g,.30,-1.475,.063,.067,'#b8baba');
-      ell(g,.107,-1.20,.338,.326,lightFur,C.ink,.026,-.08);
-      ell(g,-.08,-1.15,.154,.195,coat,null);
-      poly(g,[[-.195,-1.10],[-.254,-1.046],[-.165,-1.058],[-.215,-.989],[-.091,-1.027]],coat,C.ink,.014);
-      ell(g,.344,-1.175,.221,.151,'#ece5d1',C.ink,.024,.045);
-      ell(g,.494,-1.213,.077,.061,'#263e43',C.ink,.015,-.12);
-      ell(g,.473,-1.234,.019,.012,'#a9b7ac');
-      ell(g,.223,-1.30,.041,.047,C.ink);
-      ell(g,.234,-1.314,.011,.013,C.cream);
-      line(g,[[.163,-1.358],[.214,-1.369],[.267,-1.352]],C.ink,.023);
-      line(g,[[.451,-1.139],[.405,-1.109],[.333,-1.112]],C.ink,.018);
-      // Ragged scarf, darned elbow and loose end bouncing with its stride.
-      poly(g,[[-.32,-1.00],[-.08,-.962],[.323,-1.005],[.36,-.903],[.11,-.875],[-.296,-.888]],
-        '#477771',C.ink,.023);
-      poly(g,[[-.25,-.933],[-.34,-.862],[-.38,-.61-gait*.045],[-.309,-.66],
-        [-.277,-.609-gait*.045],[-.212,-.66],[-.196,-.85]],'#38645f',C.ink,.021);
-      line(g,[[-.27,-.925],[.02,-.900],[.29,-.94]],'#96a98a',.014);
-      stitches(g,-.26,-.78,.038,.05,'#cfb98a');
+      g.restore();
+      // Flexible neck joins shoulder to the bowed head as it reaches down.
+      g.beginPath();g.moveTo(.279,-.941+backBob);
+      g.quadraticCurveTo(headX-.33,headY-.305,headX-.083,headY-.193);
+      g.quadraticCurveTo(headX+.085,headY+.039,headX+.01,headY+.210);
+      g.quadraticCurveTo(.565,-.402+reach*.11,.395,-.455+backBob);
+      g.quadraticCurveTo(.225,-.646,.279,-.941+backBob);g.closePath();
+      g.fillStyle=shade(g,.33,-.95,.64,-.39,[[0,'#ede8d5'],[1,'#b9c9be']]);
+      g.fill();
+      // Outline the outer neck, not a collar-like seam across its shoulder.
+      g.beginPath();g.moveTo(.279,-.941+backBob);
+      g.quadraticCurveTo(headX-.33,headY-.305,headX-.083,headY-.193);
+      g.moveTo(headX+.01,headY+.210);
+      g.quadraticCurveTo(.565,-.402+reach*.11,.395,-.455+backBob);
+      g.strokeStyle=C.ink;g.lineWidth=.023;g.stroke();
+      bearLeg(g,-.56,Math.PI,false,pose);
+      bearLeg(g,.55,Math.PI*1.50,false,pose);
+
+      g.save();g.translate(headX,headY);g.rotate(pitch);
+      // Small ears, a long sloping skull, and a dark open mouth.
+      ell(g,-.206,-.219,.102,.112,'#dadfd0',C.ink,.020,-.22);
+      ell(g,-.206,-.211,.053,.060,'#a8b6aa');
+      ell(g,-.080,-.221,.112,.117,'#eee9d7',C.ink,.023,.12);
+      ell(g,-.077,-.213,.057,.066,'#bec7ba');
+      g.beginPath();g.moveTo(-.306,-.063);
+      g.quadraticCurveTo(-.322,-.235,-.145,-.240);
+      g.quadraticCurveTo(.055,-.257,.185,-.145);
+      g.quadraticCurveTo(.264,-.055,.115,.131);
+      g.quadraticCurveTo(-.079,.245,-.245,.145);
+      g.quadraticCurveTo(-.333,.079,-.306,-.063);g.closePath();
+      g.fillStyle=shade(g,-.17,-.24,.10,.15,[[0,'#f3edd9'],[1,'#c4d2c7']]);
+      g.fill();g.strokeStyle=C.ink;g.lineWidth=.026;g.stroke();
+      poly(g,[[-.239,.087],[-.310,.143],[-.218,.141],[-.263,.191],[-.124,.156]],'#d4dfd3',C.ink,.015);
+      ell(g,.092,-.107,.036,.043,C.ink,null);
+      ell(g,.101,-.121,.011,.013,'#e9edda');
+      line(g,[[.041,-.164],[.097,-.174],[.144,-.147]],'#697f76',.018);
+      poly(g,[[-.046,.047],[.425,.044],[.489,.117+pose.gap],[.283,.171+pose.gap],[-.067,.124]],
+        '#45534b',C.ink,.016);
+      bearLowerJaw(g,pose,false);
       g.restore();g.restore();
 
       const victim=state.pins.find(pin=>pin.id===b.targetPinId);
       if(b.grabbed&&victim){
-        const side=victim.fallSide||1;
-        const tilt=side*Math.PI*.49+(quiet?0:gait*.043);
-        const scale=p.s*.96;
-        // Foot anchor plus horizontal body: support the exact ragged elf
-        // in front of the bear, preserving its face, uniform and ID.
-        const handX=p.x+b.dir*.115*U,handY=p.y+(torso-.70)*U;
-        toy(g,victim,vp,state,{
-          amount:b.liftProgress,x:handX-Math.sin(tilt)*.61*scale,
-          y:handY+Math.cos(tilt)*.61*scale,s:scale,tilt
-        });
+        // A real bite anchor: hold the torso of the same fallen elf in
+        // the bear's mouth. Its head and boots hang on either side of the
+        // jaws, and sway gently with the quadruped's gait.
+        toy(g,victim,vp,state,bearCargoPose(b,p,pose));
       }
 
+      // Paint the near jaws OVER the carried coat so the bear visibly has
+      // it between its teeth. The paws are all on the ground, never holding it.
       g.save();g.translate(p.x,p.y);g.scale(U*b.dir,U);
-      // Near forelimb closes over the selected elf during the lift, then
-      // holds it as the bear waddles away. No second cargo sprite.
-      const reach=b.phase==='approach'?smooth((b.elapsed-b.approach+10)/10):
-        b.phase==='lift'?1-b.liftProgress:0;
-      const px=b.grabbed?.18+.12*reach:.11+.23*reach+gait*.055;
-      const py=(b.grabbed?-.68+.49*reach:-.53+.32*reach-gait*.075)+torso;
-      line(g,[[-.25,-.85+torso],[-.125,-.62+torso], [px,py]],C.ink,.228);
-      line(g,[[-.25,-.85+torso],[-.125,-.62+torso], [px,py]],coat,.179);
-      ell(g,px,py,.122,.105,paw,C.ink,.023,-.24);
-      for(let j=0;j<3;j++)line(g,[[px+.059+j*.023,py-.031],[px+.068+j*.023,py+.019]],'#74877e',.011);
+      g.translate(headX,headY);g.rotate(pitch);
+      bearLowerJaw(g,pose,true);
+      bearUpperMuzzle(g,pose);
       g.restore();g.restore();
     }
 
@@ -1398,6 +1533,7 @@
     function speech(g,vp,state) {
       if(vp.mode!=='pin'||state.moonSequence||!state.activeTaunt||state.callouts.some(c=>/STRIKE|SPARE|TURKEY|GUTTER/.test(c.text)))return;
       const a=state.activeTaunt, pin=state.pins.find(p=>p.id===a.pinId);
+      if(a.crude&&state.crudeness==='tame')return;
       if(!pin||!pin.standing||pin.cleared||pin.snatched)return;
       if(vp.h<157)return;
       const p=projectToVP(pin.x,1.49+(state.pinsetter.active?state.pinsetter.liftY*.32:0),pin.z,vp);
@@ -1413,7 +1549,7 @@
       const h=lines.length*(size+3)+10;
       const x=clamp(p.x-w*.5,vp.x+8,vp.x+vp.w-w-8);
       const y=clamp(p.y-h-9,vp.y+31,vp.y+vp.h-h-10);
-      g.save();g.globalAlpha=a.timer>0?1:clamp(a.fade/60,0,1);
+      g.save();g.globalAlpha=a.timer>0?1:clamp(a.fade/(a.fadeTotal||60),0,1);
       box(g,x,y,w,h,C.cream,C.ink,6,1.25);
       if(p.y>y+h+3)poly(g,[[clamp(p.x-4,x+6,x+w-12),y+h-1],[clamp(p.x+4,x+12,x+w-6),y+h-1],[clamp(p.x,x+6,x+w-6),y+h+6]],C.cream,C.ink,.9);
       lines.forEach((s,i)=>label(g,s,x+w*.5,y+5+(size+3)*(i+.5),size,C.ink,'center',800,w-14));
@@ -1474,7 +1610,7 @@
       entities.sort((a,b)=>b.z-a.z);
       for(const e of entities)e.paint();
       // Keep the pickup readable above the settled pile; the carried elf
-      // is absent from the deck list, but is painted once in the bear's paws.
+      // is absent from the deck list, but is painted once in the bear's jaws.
       if(b)bearRescue(ctx,b,vp,state);
       machinery(ctx,vp,state);
       if(vp.mode==='alley')bowler(ctx,vp,state);

@@ -108,18 +108,23 @@ function makeHarness(width,height,dpr=1,factory=checkedCanvas,initialSeed=5271) 
     localStorage:{getItem:k=>storage.get(k)||null,setItem:(k,v)=>storage.set(k,v)},
     performance:{now:()=>0},requestAnimationFrame(){},setTimeout(){},clearTimeout(){},setInterval(){},clearInterval(){}
   });
-  vm.runInContext(art,context,{filename:'graphics.js'});
+  // Read-only geometry hooks are injected into the test VM only.
+  const artBoot=art.replace("return {draw, invalidate(){cacheKey='';layers=[];}};",
+    "return {draw, invalidate(){cacheKey='';layers=[];}, testGeometry:{jawCarryPose,polarBearPose,bearCargoPose,rudePose}};");
+  assert.notEqual(artBoot,art,'renderer geometry test hook insertion failed');
+  vm.runInContext(artBoot,context,{filename:'graphics.js'});
   const boot=source.replace("  if (document.readyState === 'complete') initGame();",String.raw`
   globalThis.__test = {
     get:()=>({gameState,gameMode,frameIndex,rollInFrame,rolls,pins,ball,tick,santaX,aimVal,spinVal,
       powerVal,pinsBeforeRoll,holdDir,draggingLane,pinsetter,matchStats,guide:buildShotGuide(),
-      vpAlley,vpPin,W,H,inputBlocked:inputBlocked(),pendingScoreSave,ComedyDirector,ElfDirector,reducedMotion,moonSequence,practiceBearDemo,gameSettings}),
+      vpAlley,vpPin,W,H,inputBlocked:inputBlocked(),pendingScoreSave,ComedyDirector,ElfDirector,BanterDirector,activeTaunt,reducedMotion,moonSequence,practiceBearDemo,gameSettings}),
     step:(n=1)=>{for(let i=0;i<n;i++)update();}, draw, resizeCanvas,
     setShot:(x,aim,spin,power)=>{santaX=x;aimVal=aim;spinVal=spin;powerVal=power;},
     scoreFor:(r)=>{const saved=rolls;rolls=Array.from(r);const out={frames:calcUSBCFrames(),total:getTotalScore()};rolls=saved;return out;},
+    artGeometry:renderer.testGeometry,
     resetMatch, resetRack:()=>{clearRackAnimation();createFreshPins();prepNextTurn();},
     forcePartial:()=>{pins[0].standing=false;pins[0].fallAge=28;startPinsetter(false);},
-    triggerTaunt, stepBallPath, spawnParticles, PIN_PHYSICS, CREW_TIMING, BEAR_TIMING, contactFraction, resolveBallContacts, advanceFallenPin
+    triggerTaunt, stepBallPath, spawnParticles, PIN_PHYSICS, CREW_TIMING, BEAR_TIMING, BANTER_TIMING, BANTER_LEVELS, contactFraction, resolveBallContacts, advanceFallenPin
   };
   if (document.readyState === 'complete') initGame();`);
   assert.notEqual(boot,source,'test hook insertion failed');
@@ -132,6 +137,7 @@ function makeHarness(width,height,dpr=1,factory=checkedCanvas,initialSeed=5271) 
   return {t,canvas,window,document,storage,nodes,motion,
     click(id){const e=nodes.get(id);assert.ok(e,'missing '+id);if(!e.disabled)e.fire('click');},
     sandbox(g){const el=groups.get('#sandboxBar .sb-btn').find(b=>b.dataset.gag===g);assert.ok(el);if(!el.disabled)el.fire('click');},
+    option(group,value){const el=groups.get('#'+group+' .opt-pill').find(b=>b.dataset.val===value);assert.ok(el);el.fire('click');},
     resize(w,h,scale=dpr){rect.width=w;rect.height=h;window.devicePixelRatio=scale;t.resizeCanvas();},
     draw, get surfaceCount(){return surfaceCount;}
   };
@@ -291,6 +297,11 @@ function testSpritePoses() {
   h.motion.fire('change',{matches:true});check('reduced-motion wobble');
   h.motion.fire('change',{matches:false});
   for(const p of pins){p.rockTicks=0;p.rockTilt=0;}
+  for(const kind of ['bird','double-bird','belch','raspberry','gas']){
+    for(const p of pins)p.gesture={kind,side:p.id%2?1:-1,total:112,ticks:80,context:'demo'};
+    check(kind);
+  }
+  for(const p of pins)p.gesture=null;
   for(const p of pins){p.standing=false;p.fallAge=40;}
   check('fallen with an active gag');
   for(const p of pins)p.gag=null;
@@ -304,8 +315,8 @@ function testSpritePoses() {
   finish(h,true);
   for(let i=0;i<40;i++){t.step(7);check('blink/idle');}
   // Main + two scenery layers + ball + each character's two body views,
-  // optional legless step-pose body, cap, face states and rear costumes.
-  assert.ok(h.surfaceCount<=4+10*(2+1+1+5+2),'elf sprite caches must stay bounded');
+  // optional legless step-pose body, cap, seven face poses and rear costumes.
+  assert.ok(h.surfaceCount<=4+10*(2+1+1+7+2),'elf sprite caches must stay bounded');
   console.log('PASS: all ten elf sprites, face variants, reverse views, cap spring and bounded sprite cache');
 }
 function testMoonTiming() {

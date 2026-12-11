@@ -53,6 +53,13 @@
     windup:8, dodgeStep:14, dodgeSettle:10, dodgeRange:.160
   });
   const BEAR_TIMING = Object.freeze({approach:56,lift:28,exit:56,demoSettle:48});
+  const BANTER_TIMING = Object.freeze({
+    reactionLead:44,bird:112,'double-bird':120,belch:94,raspberry:96,gas:100
+  });
+  const BANTER_LEVELS = Object.freeze({
+    classic:{first:105,firstSpread:76,gap:210,gapSpread:121,reaction:.70,bird:.80,double:.28},
+    uncensored:{first:65,firstSpread:66,gap:145,gapSpread:96,reaction:.92,bird:.86,double:.53}
+  });
   const renderer = Gfx.createRenderer(ctx, LANE, STATE);
   const motionQuery = window.matchMedia ? window.matchMedia('(prefers-reduced-motion: reduce)') : null;
   let reducedMotion = !!(motionQuery && motionQuery.matches);
@@ -417,6 +424,19 @@
       this.tone(115, 0.38, 'sawtooth', 0.19, 0, 48);
       this.noise(0.34, 0.2, 0.02, 420);
     },
+    playBelch() {
+      this.tone(154,.29,'sawtooth',.13,0,82);
+      this.tone(85,.18,'triangle',.12,.15,48);
+      this.noise(.22,.10,.04,620,'lowpass');
+    },
+    playRaspberry() {
+      this.tone(175,.23,'sawtooth',.11,0,105);
+      this.noise(.20,.09,.025,2300,'bandpass',1.8);
+    },
+    playChomp() {
+      this.noise(.075,.16,0,1400,'bandpass',2);
+      this.tone(112,.14,'triangle',.15,.025,58);
+    },
     playClank() {
       this.noise(0.09, 0.16, 0, 2600, 'bandpass', 2.4);
       this.tone(240, 0.1, 'square', 0.09, 0, 150);
@@ -697,8 +717,24 @@
   // Original clockwork-lodge quips; preserve the persisted intensity options.
   const TAUNT_POOLS = {
     tame: ['Wind us up, buttercup!', 'A little left, boss!', 'Hot cocoa break?', 'Can you ring the bell?', 'That was a close one!', 'Maple lane, steady aim.'],
-    classic: ['I just polished these boots!', 'My warranty covers this, right?', 'Careful! Fresh paint!', 'You owe me a new spring!', 'Aim before the cocoa kicks in!', 'Our cart has better steering!'],
-    uncensored: ['My gears have better aim!', 'The gutter wants its ball back!', 'This is why we use instruction manuals!', 'I have a bolt loose and I STILL aim better!', 'Somebody tighten the bowler!', 'Call the repair shop!']
+    classic: ['Kiss my jingle bells!', 'Nice roll, butterball!', 'My butt is on overtime!', 'Shove it, Santa!', 'You bowl like a reindeer!', 'That roll stank!', 'Ho ho horrible!', 'You owe me a beer!'],
+    uncensored: ['Kiss my ass, Santa!', 'Nice aim, jackass!', 'Piss off, fat man!', 'What a shit shot!', 'Screw this shift!', 'Shove it up your stocking!', 'My ass is on overtime!', 'Go polish your bowling balls!']
+  };
+  const RUDE_LINES={
+    classic:{
+      bird:['Kiss my bells!', 'Shove it, Santa!', 'Here, have a finger!', 'Nice aim, dipstick!'],
+      'double-bird':['Two for the boss!', 'Double your trouble!', 'Both hands, fat man!'],
+      belch:['BRAAAP! Cocoa?!', 'Lunch comes up again!', 'Excuuuse me!'],
+      raspberry:['PFFFFT!', 'Nyah, nice try!', 'Boo, butterball!'],
+      gas:['That one was free!', 'Who cut the cheese?', 'Fresh air, boss?']
+    },
+    uncensored:{
+      bird:['Kiss my ass!', 'Piss off, Santa!', 'Get stuffed!', 'Nice shot, jackass!'],
+      'double-bird':['Double screw you!', 'Two fingers for you!', 'Take that, fat man!'],
+      belch:['BRAAAP! Damn beer!', 'That tasted like crap!', 'More beer, dammit!'],
+      raspberry:['PFFFFT! Bite me!', 'Nice try, jackass!'],
+      gas:['My ass says hello!', 'Smell that, Santa?', 'That shit was ripe!']
+    }
   };
 
   let activeTaunt = null;
@@ -709,7 +745,7 @@
     return pool[Math.floor(Math.random() * pool.length)];
   }
 
-  function triggerTaunt(text, pinId = null, force = false) {
+  function triggerTaunt(text, pinId = null, force = false, options = {}) {
     if (!force && (activeTaunt || tauntCooldown > 0)) return;
     if (!force && ComedyDirector.skyEvent && ComedyDirector.skyEvent.type === 'rudolph') return;
     const standing = pins.filter(p => p.standing && !p.cleared && !p.snatched);
@@ -719,12 +755,14 @@
     activeTaunt = {
       text: text || pickTauntLine(),
       pinId: speaker.id,
-      timer: 260,
-      fade: 60
+      timer: options.timer??260,
+      fade: options.fade??60,
+      fadeTotal:options.fade??60,
+      crude:options.crude===true||(!text&&gameSettings.crudeness!=='tame')
     };
     tauntCooldown = 280;
     AudioSys.playTaunt();
-    if (force && !AudioSys.hasCustom('elfLaugh')) {
+    if (force && options.speak!==false && !AudioSys.hasCustom('elfLaugh')) {
       AudioSys.speak(activeTaunt.text, false);
     }
   }
@@ -943,7 +981,7 @@
     },
     startShuffle(){
       if(!this.firstBall()||this.used||this.forceDodge||this.move||gameState>STATE.POWER)return false;
-      const candidates=pins.filter(p=>p.standing&&!p.cleared&&!p.snatched&&!p.gag&&!p.rockTicks);
+      const candidates=pins.filter(p=>p.standing&&!p.cleared&&!p.snatched&&!p.gag&&!p.rockTicks&&!p.gesture);
       if(!candidates.length)return false;
       // Favor the exposed elves whose feet can actually be seen from the
       // pin camera; a lurch buried behind the head elf reads like a glitch.
@@ -1007,6 +1045,7 @@
       const {pin,side}=target;
       this.move={kind:'dodge',pin,side,origin:pin.x,age:0};
       this.used=true;
+      BanterDirector.drop(pin);
       pin.gag='scream';pin.gagTimer=46;
       return true;
     },
@@ -1062,6 +1101,110 @@
     }
   };
 
+  // Crude gestures are independent of the placement and collision solver.
+  // A dedicated scheduler makes them common enough to notice, but never a
+  // pile of overlapping hands, bubbles or noises from the entire rack.
+  const BanterDirector = {
+    rng:1,wait:0,reacted:false,reaction:null,
+    random(){
+      this.rng=(Math.imul(this.rng,1664525)+1013904223)>>>0;
+      return this.rng/4294967296;
+    },
+    profile(){return BANTER_LEVELS[gameSettings.crudeness]||null;},
+    gap(base,spread){return base+Math.floor(this.random()*spread);},
+    drop(pin){
+      if(!pin.gesture)return;
+      pin.gesture=null;
+      if(activeTaunt?.crude&&activeTaunt.pinId===pin.id)activeTaunt=null;
+    },
+    clear(){
+      for(const p of pins)p.gesture=null;
+      if(activeTaunt?.crude)activeTaunt=null;
+    },
+    beginTurn(){
+      this.clear();this.reacted=false;this.reaction=null;
+    },
+    reset(){
+      this.rng=((pins[1]?.wobblePhase||1)*9e8)>>>0;
+      this.beginTurn();this.modeChanged();
+    },
+    modeChanged(){
+      this.clear();
+      const cfg=this.profile();
+      this.wait=cfg?this.gap(cfg.first,cfg.firstSpread):0;
+      if(!cfg){
+        // Also clear any older gross-out gag when choosing Gentle mid-game.
+        for(const p of pins)if(['fart','barf','bird'].includes(p.gag)){p.gag=null;p.gagTimer=0;}
+        try{window.speechSynthesis?.cancel();}catch(e){}
+      }
+    },
+    chooseSpeaker(manual){
+      const eligible=pins.filter(p=>p.standing&&!p.cleared&&!p.snatched&&!p.movePose&&
+        !['moon','grabbed','headless','fart','barf'].includes(p.gag));
+      if(!eligible.length)return null;
+      const exposed=eligible.filter(p=>p.id<3||[3,5,6,9].includes(p.id));
+      // Favor visible front or edge positions so the raised finger isn't
+      // hidden behind another elf. The toy-box preview uses the foremost one.
+      const pool=(exposed.length?exposed:eligible).slice().sort((a,b)=>a.z-b.z);
+      return manual?pool[0]:pool[Math.floor(this.random()*Math.min(4,pool.length))];
+    },
+    chooseKind(cfg,miss=false){
+      if(miss||this.random()<cfg.bird)return this.random()<cfg.double?'double-bird':'bird';
+      const other=['belch','raspberry','gas'];
+      return other[Math.floor(this.random()*other.length)];
+    },
+    start(kind,context='idle'){
+      const cfg=this.profile(),total=BANTER_TIMING[kind];
+      if(!cfg||!total||moonSequence||ComedyDirector.bearEvent||practiceBearDemo)return false;
+      const pin=this.chooseSpeaker(context==='demo');
+      if(!pin)return false;
+      this.clear();
+      const side=Math.abs(pin.x)>.025?Math.sign(pin.x):(this.random()<.5?-1:1);
+      pin.gesture={kind,side,total,ticks:total,context};
+      this.wait=this.gap(cfg.gap,cfg.gapSpread);
+      const lines=RUDE_LINES[gameSettings.crudeness][kind];
+      const line=lines[Math.floor(this.random()*lines.length)];
+      // A miss gets a definite response; idle gestures need not interrupt
+      // an existing scene's speech. Avoid constant shouted announcements.
+      triggerTaunt(line,pin.id,context!=='idle',{
+        timer:total-18,fade:18,crude:true,speak:context==='miss'||context==='demo'
+      });
+      if(kind==='belch')AudioSys.playBelch();
+      else if(kind==='raspberry')AudioSys.playRaspberry();
+      else if(kind==='gas')AudioSys.playFart();
+      return true;
+    },
+    react(){
+      if(this.reacted)return this.reaction;
+      this.reacted=true;
+      const cfg=this.profile();
+      const standing=pins.filter(p=>p.standing&&!p.cleared&&!p.snatched);
+      const knocked=Math.max(0,pinsBeforeRoll-standing.length);
+      if(!cfg||!standing.length||practiceBearDemo)return null;
+      // Let the approved double-gutter moon and the existing three-elf
+      // misfire chain have their own beat; no competing rude animation.
+      if((knocked===0&&ball.inGutter&&gutterStreak>=1)||(knocked>0&&standing.length===3))return null;
+      if(knocked>0&&this.random()>=cfg.reaction)return null;
+      const kind=this.chooseKind(cfg,knocked===0);
+      if(this.start(kind,knocked===0?'miss':'survivor'))this.reaction=kind;
+      return this.reaction;
+    },
+    update(){
+      if(!this.profile()){this.clear();return;}
+      for(const p of pins){
+        if(!p.gesture)continue;
+        if(!p.standing||p.cleared||p.snatched||p.movePose||--p.gesture.ticks<=0)this.drop(p);
+      }
+      if(gameState>STATE.POWER)return;
+      if(this.wait>0)this.wait--;
+      if(this.wait<=0&&!pins.some(p=>p.gesture)){
+        const cfg=this.profile();
+        // Failed attempts (e.g. an occupied deck) back off as well.
+        if(!this.start(this.chooseKind(cfg),'idle'))this.wait=90;
+      }
+    }
+  };
+
   // =========================================================================
   // 7. PINS, RACK-SERVICE LIFT & CAP-POP SYSTEM (legacy effect keys retained)
   // =========================================================================
@@ -1105,6 +1248,7 @@
           rockTicks: 0,
           rockTilt: 0,
           movePose: null,
+          gesture: null,
           bruised: false,
           pantsDown: false,
           gag: null,
@@ -1412,6 +1556,7 @@
     }
     document.querySelectorAll('#sandboxBar .sb-btn').forEach(b => {
       b.disabled = b.dataset.gag !== 'rack' && gameState>STATE.POWER;
+      if(['bird','double-bird','belch','fart'].includes(b.dataset.gag))b.disabled ||= gameSettings.crudeness==='tame';
       if(b.dataset.gag==='shuffle'||b.dataset.gag==='dodge'){
         b.disabled ||= !ElfDirector.firstBall()||ElfDirector.used||
           (b.dataset.gag==='shuffle'&&ElfDirector.forceDodge);
@@ -1429,6 +1574,7 @@
     cancelMoonSequence();
     ComedyDirector.bearEvent=null;practiceBearDemo=false;
     ElfDirector.beginTurn();
+    BanterDirector.beginTurn();
     Object.assign(pinsetter,{active:false,phase:0,timer:0,freshRack:false,clawDrop:0,liftY:0,sweepDrop:0,sweepZ:15.2,decapId:null,decapPopped:false});
     hitStopTimer = 0; shakeTimer = 0; shakeAmp = 0; throwAnim = 0; releaseAge = 0; settleTimer = 0;
     holdDir = 0; draggingLane = false;
@@ -1447,6 +1593,7 @@
     holdDir = 0; draggingLane = false;
     pinsBeforeRoll = pins.filter(p => p.standing && !p.cleared && !p.snatched).length;
     ElfDirector.beginTurn();
+    BanterDirector.beginTurn();
     updateControlsUI();
   }
 
@@ -1471,6 +1618,7 @@
     resetMatchStats();
     createFreshPins();
     ElfDirector.reset();
+    BanterDirector.reset();
     prepNextTurn();
   }
 
@@ -1581,6 +1729,7 @@
     pin.standing=false;pin.bruised=true;
     pin.pantsDown=Math.random()<.38;
     pin.knockedBy=cause;pin.rockTicks=0;pin.rockTilt=0;pin.movePose=null;
+    BanterDirector.drop(pin);
     // Very small angular variance breaks symmetric stacks without injecting
     // extra speed or randomly deciding the result of a shot.
     const scatter=(Math.random()-.5)*.055,co=Math.cos(scatter),si=Math.sin(scatter);
@@ -1709,6 +1858,7 @@
     if (moonSequence) return false;
     const crew = pins.filter(p => p.standing && !p.cleared && !p.snatched);
     if (!crew.length) return false;
+    BanterDirector.clear();
     moonSequence = {
       elapsed:0, phase:'turn-in', ...MOON_TIMING,
       total:MOON_TIMING.turnIn+MOON_TIMING.hold+MOON_TIMING.turnOut,
@@ -1753,19 +1903,26 @@
        pins.some(p=>p.standing&&!p.cleared&&!p.snatched))return false;
     const fallen=pins.filter(p=>!p.standing&&!p.cleared&&!p.snatched);
     if(!fallen.length)return false;
-    const center=p=>p.x+(p.fallSide||1)*.58;
-    const visibility=p=>Math.abs(center(p))*.65+(p.z-LANE.headPinZ)*.9;
+    const center=p=>p.x+(p.fallSide||1)*.64;
+    const displayDepth=p=>Math.min(p.z,LANE.pitZ-(.68+(p.id%4)*.16));
+    const visibility=p=>Math.abs(center(p))*1.1+(displayDepth(p)-LANE.headPinZ)*.45;
     const victim=fallen.reduce((best,p)=>visibility(p)<visibility(best)?p:best);
-    const dir=center(victim)<0?1:-1;
-    const goalX=Math.max(-1.32,Math.min(1.32,center(victim)));
-    const visualZ=Math.min(victim.z,LANE.pitZ-(.68+(victim.id%4)*.16));
+    // Approach in the direction the fallen elf already faces. This lets the
+    // bear lift its coat without spinning the elf upright or upside-down.
+    const dir=victim.fallSide|| (center(victim)<0?1:-1);
+    // The four-legged bear reaches forward with its muzzle, so its center
+    // must stop short of the fallen elf's coat rather than on top of it.
+    const goalX=Math.max(-1.32,Math.min(1.32,center(victim)))-dir*1.04;
+    const visualZ=displayDepth(victim);
+    const pickupZ=Math.max(LANE.headPinZ-.25,Math.min(LANE.pitZ-.65,visualZ-.12));
     const entryX=-dir*4.85,exitX=dir*4.85;
     const {approach,lift,exit}=BEAR_TIMING;
     ElfDirector.stop();
+    BanterDirector.clear();
     holdDir=0;draggingLane=false;activeTaunt=null;
     ComedyDirector.bearEvent={
       targetPinId:victim.id,dir,entryX,goalX,exitX,
-      x:entryX,z:Math.max(LANE.headPinZ-.25,Math.min(LANE.headPinZ+2,visualZ-.24)),
+      x:entryX,z:pickupZ,pickupZ,exitZ:Math.max(LANE.headPinZ-.25,pickupZ-.48),
       phase:'approach',elapsed:0,approach,lift,exit,total:approach+lift+exit,
       liftProgress:0,grabbed:false,next
     };
@@ -1791,16 +1948,17 @@
         b.grabbed=true;
         if(victim){
           // The deck renderer now hands this very same numbered elf to the
-          // bear's carry pose. It must never be drawn twice or counted again.
+          // bear's jaw-anchored carry pose. Never draw or score it twice.
           victim.snatched=true;
           matchStats.bearSnatches++;
         }
-        AudioSys.playClank();
+        AudioSys.playChomp();
       }
       b.liftProgress=smoothUnit((b.elapsed-b.approach)/b.lift);
     }else{
       b.phase='exit';b.liftProgress=1;
-      b.x=blend(b.goalX,b.exitX,smoothUnit((b.elapsed-b.approach-b.lift)/b.exit));
+      const t=smoothUnit((b.elapsed-b.approach-b.lift)/b.exit);
+      b.x=blend(b.goalX,b.exitX,t);b.z=blend(b.pickupZ,b.exitZ,t);
     }
     if(b.elapsed<b.total)return;
     if(victim&&b.grabbed)victim.cleared=true;
@@ -1815,6 +1973,7 @@
     // rack. First stage the fall, then use the same scored-clearance animation.
     if(gameMode!=='sandbox'||gameState>STATE.POWER)return;
     ElfDirector.beginTurn();
+    BanterDirector.beginTurn();
     holdDir=0;draggingLane=false;activeTaunt=null;
     ball.active=false;ball.trail=[];
     AudioSys.stopRollSound();
@@ -1865,6 +2024,7 @@
     const standingNow = pins.filter(p => p.standing && !p.cleared && !p.snatched);
     const knocked = Math.max(0, pinsBeforeRoll - standingNow.length);
     const allDown=standingNow.length===0&&knocked>0;
+    const heckle=BanterDirector.react();
     let moonRequested = false;
 
     if (knocked === 0 && ball.inGutter) {
@@ -1875,7 +2035,7 @@
       addCallout(0, 1.4, 14.5, 'GUTTERBALL!!', '#f87171');
       if (gutterStreak >= 2 && standingNow.length > 0) {
         moonRequested = true;
-      } else {
+      } else if(!heckle) {
         triggerTaunt('GUTTERBALL!! HAHAHA!', null, true);
       }
     } else {
@@ -1889,11 +2049,12 @@
 
     // Three-toy Fart & Barf Chain Reaction
     if (standingNow.length === 3 && knocked > 0 && gameSettings.crudeness !== 'tame') {
+      BanterDirector.clear();
       standingNow[0].gag = 'fart'; standingNow[0].gagTimer = 220;
       standingNow[1].gag = 'barf'; standingNow[1].gagTimer = 220;
       standingNow[2].gag = 'barf'; standingNow[2].gagTimer = 220;
       AudioSys.playFart();
-      triggerTaunt('Oops! Loose spring!', standingNow[0].id, true);
+      triggerTaunt(gameSettings.crudeness==='uncensored'?'Damn! That was ripe!':'Who cut the cheese?',standingNow[0].id,true,{crude:true});
     }
 
     // Sandbox Mode: Infinite frames, no game over
@@ -2041,13 +2202,12 @@
 
     // Random idle elf gags & taunts
     if (gameState <= STATE.POWER && tick % 190 === 0) {
-      const standing = pins.filter(p => p.standing && !p.cleared && !p.snatched && !p.gag && !p.movePose);
+      const standing = pins.filter(p => p.standing && !p.cleared && !p.snatched && !p.gag && !p.movePose && !p.gesture);
       if (standing.length) {
         const elf = standing[Math.floor(Math.random() * standing.length)];
         const r = Math.random();
         if (r < 0.22) { elf.gag = 'sign'; elf.gagTimer = 240; }
         else if (r < 0.42) { elf.gag = 'dance'; elf.gagTimer = 180; }
-        else if (r < 0.56 && gameSettings.crudeness !== 'tame') { elf.gag = 'bird'; elf.gagTimer = 140; }
         if (Math.random() < 0.45) triggerTaunt(null, elf.id, false);
       }
     }
@@ -2062,6 +2222,7 @@
         }
       }
     }
+    BanterDirector.update();
 
     // Player Hold Controls (Steadier gliding & spin tuning)
     if (holdDir !== 0) {
@@ -2160,6 +2321,10 @@
       settleTimer = 64;
     } else if (gameState === STATE.SETTLING) {
       settleTimer--;
+      // Let the physics settle completely before playing an outcome gag.
+      // The gesture gets a readable head start before the existing sweep.
+      if(!practiceBearDemo&&settleTimer<=BANTER_TIMING.reactionLead&&!BanterDirector.reacted&&
+         pins.every(p=>p.standing||p.cleared||p.snatched||Math.hypot(p.vx,p.vz)<PIN_PHYSICS.stopSpeed))BanterDirector.react();
       if (settleTimer <= 0) {
         if(practiceBearDemo){
           practiceBearDemo=false;
@@ -2179,7 +2344,7 @@
       W, H, dpr, isPortrait, vpAlley, vpPin, reducedMotion, tick, gameState,
       santaX, holdDir, aimVal, spinVal, powerVal, throwAnim, releaseAge, shakeTimer, shakeAmp,
       ball, pins, pinsetter, moonSequence, particles, callouts, snowFlakes, streak: strikeStreak,
-      comedy: ComedyDirector, activeTaunt, guide: buildShotGuide()
+      comedy: ComedyDirector, activeTaunt, crudeness:gameSettings.crudeness, guide: buildShotGuide()
     });
     updateMeterUI();
   }
@@ -2312,15 +2477,18 @@
         ElfDirector.startShuffle();
       } else if(g==='dodge'){
         if(ElfDirector.queueDodge())updateControlsUI();
+      } else if(['bird','double-bird','belch'].includes(g)){
+        BanterDirector.start(g,'demo');
       } else if (g === 'reindeer' || g === 'frog') {
         ComedyDirector.spawnLaneEvent(g);
       } else if (g === 'moon' && standing.length) {
         beginMoonSequence({kind:'resume',state:gameState});
-      } else if (g === 'fart' && standing.length) {
+      } else if (g === 'fart' && standing.length && gameSettings.crudeness!=='tame') {
+        BanterDirector.clear();
         standing[0].gag = 'fart'; standing[0].gagTimer = 240;
         standing.slice(1, 3).forEach(p => { p.gag = 'barf'; p.gagTimer = 240; });
         AudioSys.playFart();
-        triggerTaunt('Oops! Loose spring!', standing[0].id, true);
+        triggerTaunt('Who cut the cheese?', standing[0].id, true,{crude:true});
       } else if (g === 'rack') {
         resetPracticeRack();
       }
@@ -2344,6 +2512,7 @@
   document.querySelectorAll('#crudenessGroup .opt-pill').forEach(btn => {
     btn.addEventListener('click', () => {
       gameSettings.crudeness = btn.dataset.val;
+      BanterDirector.modeChanged();
       if (moonSequence) {
         moonSequence.covered=gameSettings.crudeness==='tame';
         for(const p of pins)if(p.gag==='moon')p.pantsDown=!p.facingSanta&&!moonSequence.covered;
@@ -2614,6 +2783,7 @@
     resetMatchStats();
     createFreshPins();
     ElfDirector.reset();
+    BanterDirector.reset();
     prepNextTurn();
     syncOverlayUI();
     requestAnimationFrame(gameLoop);
