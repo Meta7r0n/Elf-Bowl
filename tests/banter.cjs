@@ -144,6 +144,90 @@ function testCadenceAndResults(){
   console.log('PASS: first-gutter bird, second-gutter moon, real partial results: '+result.classic.reacted+'/24 Mischief, '+result.uncensored.reacted+'/24 Wild, no Gentle rude reactions');
 }
 
+function testHeldReactions(){
+  const h=ready(false),t=h.t,n=t.MISFIRE_TIMING;
+  shot(h,.60,0,0,.95);
+  for(let i=0;!t.get().rolls.length&&i<480;i++)t.step();
+  let s=t.get(),seq=s.gagSequence;
+  assert.equal(s.rolls[0],7);
+  assert.equal(seq.kind,'misfire');assert.equal(seq.total,144);
+  assert.equal(seq.next.kind,'rack');assert.equal(s.pinsetter.active,false);
+  assert.deepEqual(Array.from(seq.crew,p=>p.gag),['fart',null,null]);
+  const rack=s.pins,positions=JSON.stringify(rack.map(p=>[p.x,p.y,p.z]));
+  t.step(n.starts[1]-1);
+  assert.equal(seq.crew[1].gag,null);
+  t.step();assert.equal(seq.crew[1].gag,'barf');
+  t.step(n.starts[2]-n.starts[1]-1);assert.equal(seq.crew[2].gag,null);
+  t.step();assert.equal(seq.crew[2].gag,'barf');h.draw();
+  assert.equal(t.get().activeTaunt,null);
+  t.step(n.captionAt-n.starts[2]);
+  assert.equal(t.get().activeTaunt.text,'Who cut the cheese?');
+  assert.equal(t.get().rolls.length,1);
+  h.click('menuBtn');t.step(120);
+  assert.equal(seq.elapsed,n.captionAt);
+  h.click('btnResume');h.document.hidden=true;t.step(60);h.document.hidden=false;
+  assert.equal(seq.elapsed,n.captionAt);
+  t.step(seq.total-seq.elapsed-1);h.draw();
+  assert.equal(t.get().pinsetter.active,false);assert.equal(t.get().pins,rack);
+  assert.equal(JSON.stringify(rack.map(p=>[p.x,p.y,p.z])),positions);
+  t.step();
+  assert.equal(t.get().gagSequence,null);assert.equal(t.get().pinsetter.timer,0);
+  assert.deepEqual(Array.from(t.get().rolls),[7]);
+  assert.ok(seq.crew.every(p=>p.gag===null));
+  finish(h);assert.equal(standing(t),3);
+
+  const final=ready();
+  for(let i=0;i<19;i++){shot(final,1.35,1,1,.9);finish(final);}
+  shot(final,.60,0,0,.95);
+  for(let i=0;final.t.get().rolls.length<20&&i<480;i++)final.t.step();
+  const last=final.t.get().gagSequence;
+  assert.equal(last.kind,'misfire');assert.equal(last.next.kind,'gameover');
+  final.t.step(last.total-1);assert.ok(!final.nodes.get('lbModal').classList.contains('open'));
+  final.t.step();assert.ok(final.nodes.get('lbModal').classList.contains('open'));
+  assert.equal(final.t.get().rolls.length,20);assert.equal(final.t.get().pendingScoreSave,7);
+
+  const practice=ready(true),pt=practice.t;
+  practice.sandbox('sponsor');pt.step(180);
+  const rudolph=pt.get().ComedyDirector.skyEvent,flightAge=rudolph.t;
+  practice.click('actionBtn');pt.setShot(.24,-.21,.36,.74);
+  practice.sandbox('fart');const preview=pt.get().gagSequence,parked=pt.get();
+  pt.step(40);assert.equal(rudolph.t,flightAge+40,'the sky toy continues through the reaction');
+  assert.equal(pt.get().rolls.length,0);
+  pt.step(preview.total-40);assert.equal(pt.get().gameState,1);
+  for(const key of ['santaX','aimVal','spinVal','powerVal'])assert.equal(pt.get()[key],parked[key]);
+  practice.sandbox('fart');pt.step(24);
+  const pending=pt.get().gagSequence,prevRack=pt.get().pins;
+  practice.sandbox('rack');practice.sandbox('rack');
+  assert.equal(pending.next.kind,'practice-reset');
+  pt.step(pending.total-25);assert.equal(pt.get().pins,prevRack);
+  pt.step();assert.notEqual(pt.get().pins,prevRack);assert.equal(standing(pt),10);
+  assert.equal(pt.get().gagSequence,null);assert.equal(pt.get().rolls.length,0);
+
+  practice.sandbox('belch');pt.step(14);
+  const belch=crew(pt)[0].gesture;
+  practice.sandbox('rack');assert.equal(pt.get().gagSequence.total,belch.ticks);
+  const waitingRack=pt.get().pins;
+  pt.step(belch.ticks-1);assert.equal(pt.get().pins,waitingRack);
+  pt.step();assert.notEqual(pt.get().pins,waitingRack);
+  practice.sandbox('fart');pt.step(30);mode(practice,'tame');pt.step();
+  assert.equal(pt.get().gagSequence,null);
+  assert.ok(pt.get().pins.every(p=>p.gag!=='fart'&&p.gag!=='barf'));
+  assert.ok(!pt.get().activeTaunt?.crude);
+
+  const lane=ready(false,5271,'tame'),lt=lane.t;
+  lt.get().ComedyDirector.spawnLaneEvent('reindeer');
+  const deer=lt.get().ComedyDirector.laneEvent;
+  shot(lane,1.35*deer.side,deer.side,deer.side,.9);
+  for(let i=0;!lt.get().rolls.length&&i<480;i++)lt.step();
+  const impact=lt.get().gagSequence;
+  assert.ok(deer.knockedOut);assert.equal(impact.kind,'lane-impact');
+  assert.equal(deer.t+impact.total,lt.LANE_REACTION_TICKS);
+  lt.step(impact.total-1);assert.equal(lt.get().pinsetter.active,false);
+  lt.step();assert.equal(lt.get().pinsetter.timer,0);
+  assert.deepEqual(Array.from(lt.get().rolls),[0]);
+  console.log('PASS: staged seven-pin misfire, pause and final score, Practice queue and Gentle filtering, background motion and lane impacts');
+}
+
 function testMouthGrip(){
   for(const offset of [-.18,.18]){
     const h=ready(),t=h.t;
@@ -190,4 +274,5 @@ function testMouthGrip(){
 
 testManual();
 testCadenceAndResults();
+testHeldReactions();
 testMouthGrip();

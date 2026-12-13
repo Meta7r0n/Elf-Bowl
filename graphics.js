@@ -59,7 +59,7 @@
 
   // A full-width phone deck should not be picked by its leftover aspect
   // ratio. The viewport bridge explicitly selects the handheld profile.
-  // Desktop retains both of the original camera projections.
+  // Captions and results have dedicated space beside both cameras.
   function layout(width, height, lane, profile='desktop', previousPortrait=null) {
     const w = Math.max(1, width), h = Math.max(1, height);
     const compact=profile==='portrait'||profile==='landscape';
@@ -68,7 +68,7 @@
     // Hysteresis prevents a toolbar moving a few pixels from flipping views.
     const shallow=profile==='portrait'&&w>=280&&h<Math.min(255,w*.70)+(previousPortrait===false?18:0);
     const portrait=compact?profile==='portrait'&&!shallow:h>=w*.86;
-    const railH=compact&&h>=135?Math.min(40,Math.max(h<260?25:32,Math.round(h*.063))):0;
+    const railH=h>=110?Math.min(40,Math.max(h<260?28:34,Math.round(h*.063))):0;
     const viewH=Math.max(1,h-railH);
     let alley,pin,rail=null;
     if(portrait){
@@ -83,7 +83,7 @@
       if(railH)rail={x:0,y:viewH,w,h:railH};
     }
     for(const [vp,mode] of [[pin,'pin'],[alley,'alley']]){
-      vp.mode=mode;vp.focusZ=lane.headPinZ;vp.compact=compact;vp.captionRail=!!rail;
+      vp.mode=mode;vp.focusZ=lane.headPinZ;vp.compact=compact;
     }
     return {portrait,alley,pin,rail,profile};
   }
@@ -1053,7 +1053,7 @@
       const excited = ['scream','grabbed','headless','dance','barf'].includes(pin.gag) || (!pin.standing && pin.fallAge<40);
       for (const side of [-1,1]) {
         let a = .14 + (quiet?0:Math.sin(tick*.053+pin.id*1.41+side)*.08);
-        if (excited) a = 1.25 + Math.sin(tick*.18 + pin.id + side)*.52;
+        if (excited) a = 1.25 + (quiet?0:Math.sin(tick*.18 + pin.id + side)*.52);
         if (pin.gag === 'sign' && side === 1) a = 1.2;
         if (!pin.standing && pin.fallAge > 40) a = .25;
         if(move)a=.25+move.flail*(.86+Math.sin(tick*.25+side*1.2)*.36);
@@ -1086,8 +1086,8 @@
       ell(g,x,y,s*rx,s*ry,`rgba(32,55,61,${alpha})`);
     }
     function moonPose(pin,state) {
-      const seq=state.moonSequence;
-      if(!seq||!pin.standing||pin.gag!=='moon')return null;
+      const seq=state.gagSequence;
+      if(seq?.kind!=='moon'||!pin.standing||pin.gag!=='moon')return null;
       const end=seq.turnIn+seq.hold,e=seq.elapsed;
       // A single half-turn in, sustained rear-facing pose, then half-turn
       // out. During the hold, cos(PI) stays -1: never flip back and forth.
@@ -1122,9 +1122,15 @@
       const gross=pin.standing&&state.crudeness!=='tame'&&!moon?
         (gesture?.kind==='gas'||pin.gag==='fart'?'fart':pin.gag==='barf'?'barf':
           gesture?.kind==='belch'?'belch':gesture?.kind==='raspberry'?'raspberry':null):null;
+      const seq=state.gagSequence;
+      const misfireIndex=gross&&seq?.kind==='misfire'?seq.crew.indexOf(pin):-1;
+      const staged=misfireIndex>=0;
+      const grossAge=staged?seq.elapsed-seq.starts[misfireIndex]:0;
+      const intensity=staged?smooth((grossAge+4)/15)*smooth((seq.total-seq.elapsed)/(seq.total-seq.recoverAt)):1;
       const lift = pin.standing && state.pinsetter.active ? state.pinsetter.liftY * .32 : 0;
       const dance = pin.standing && !move && !gesture && pin.gag === 'dance' ? Math.abs(Math.sin(tick*.14 + pin.id))*.13 : 0;
-      const misfire = !move && gross==='fart' ? Math.abs(Math.sin(tick*.18 + pin.id))*.15 : 0;
+      const misfire=!move&&gross==='fart'?Math.abs(Math.sin(tick*.18+pin.id))*.15*intensity:0;
+      const retch=staged&&gross==='barf'&&!quiet?(pin.x<0?-1:1)*(.10+.045*Math.sin(grossAge*.22))*intensity:0;
       const bob = pin.standing && !quiet && !moon ? Math.sin(tick*.045 + pin.wobblePhase)*.014 + .014 : 0;
       const hop = quiet ? 0 : dance+misfire+bob+(move?.hop||0);
       let vx=pin.x, vz=pin.z, vy=pin.y;
@@ -1144,7 +1150,7 @@
       // Keep the planted feet and their collision center in the same place.
       const rock=pin.standing&&!quiet&&!moon&&pin.rockTicks>0?
         Math.cos((24-pin.rockTicks)*.60)*pin.rockTilt*(pin.rockTicks/24):0;
-      const sway = pin.standing ? (quiet?0:moon?moon.wiggle:Math.sin(tick*.058 + pin.wobblePhase)*.028+rock+(move?.lean||0)) : 0;
+      const sway = pin.standing ? (quiet?0:moon?moon.wiggle:Math.sin(tick*.058 + pin.wobblePhase)*.028+rock+(move?.lean||0)+retch) : 0;
       const fallDir = pin.fallSide || Math.sign(pin.tilt || pin.vtilt) || 1;
       let tilt = pin.standing ? sway : fallDir * (Math.PI*.47 * smooth(age/22) + Math.sin(age*.33)*Math.exp(-age*.065)*.18);
       const p = projectToVP(vx,vy+lift+hop,vz,vp);
@@ -1206,18 +1212,19 @@
         label(g,'ROLL!',.567,-1.30,.073,C.wine,'center',900,.25);
       }
       if(gross){
-        // Stylized, greenish stink clouds and burp rings rather than the
-        // old identical pale spring puff. No physical movement or damage.
+        // During the chain, the cloud expands once and drifts while the two
+        // receivers lean out and sputter. The recovery fades every effect.
         const side=pin.x<-.02?-1:1,fromY=gross==='fart'?-.21:-.91;
         const num=gross==='fart'?5:gross==='barf'?4:3;
         for(let j=0;j<num;j++){
-          const t=quiet?(.16+j*.14):((tick+j*9+pin.id*4)%45)/45;
+          const t=quiet?.16+j*.14:staged?clamp((grossAge-j*6)/76,.02,.85):((tick+j*9+pin.id*4)%45)/45;
           const x=side*((gross==='fart'?.28:.17)+t*(gross==='fart'?.52:.36));
-          const y=fromY-t*(gross==='barf'?-.18:.24)+Math.sin(j*1.7)*.045;
+          const y=fromY+(staged&&gross==='barf'?t*t*.52-t*.15:t*(gross==='barf'?.18:-.24))+Math.sin(j*1.7)*.045;
           const r=(gross==='fart'?.055:.027)+t*(gross==='fart'?.068:.042);
-          ell(g,x,y,r,r*.72,`rgba(160,168,84,${(1-t)*.72})`,
-            `rgba(98,115,53,${(1-t)*.56})`,.01);
-          if(gross==='fart'&&j%2===0)ell(g,x-r*.3,y-r*.4,r*.56,r*.45,`rgba(208,205,123,${(1-t)*.64})`);
+          const opacity=intensity*(staged?1-t*.55:1-t);
+          ell(g,x,y,r,r*.72,`rgba(160,168,84,${opacity*.72})`,
+            `rgba(98,115,53,${opacity*.56})`,.01);
+          if(gross==='fart'&&j%2===0)ell(g,x-r*.3,y-r*.4,r*.56,r*.45,`rgba(208,205,123,${opacity*.64})`);
         }
       }
       if (!pin.standing && !carry && age<66 && vp.mode==='pin') {
@@ -1266,7 +1273,7 @@
 
     function santaBodyPose(state,visualState) {
       const r=state.santaReaction;
-      if(!r||r.mode!==state.crudeness||(!r.demo&&visualState<=states.POWER))return null;
+      if(!r||r.delay>0||r.mode!==state.crudeness||(!r.demo&&visualState<=states.POWER))return null;
       const q=state.reducedMotion?1:smooth(Math.min(r.elapsed/12,(r.total-r.elapsed)/18));
       const poses={
         frustrated:{elbow:[-.57,-1.01],hand:[-.27,-1.49],right:[.56,-.64],lean:-.085},
@@ -1281,7 +1288,7 @@
     }
     function bowler(g,vp,state) {
       if(vp.mode!=='alley')return;
-      const visualState=state.moonSequence&&state.moonSequence.fromState<=states.POWER?state.moonSequence.fromState:state.gameState;
+      const visualState=state.gagSequence?.fromState<=states.POWER?state.gagSequence.fromState:state.gameState;
       const releasing=visualState===states.THROWING;
       const released=visualState>=states.ROLLING && visualState<=states.SETTLING;
       const follow=released ? 1-smooth((state.releaseAge-12)/34) : 0;
@@ -1358,36 +1365,6 @@
         ballImage(g,hand[0],hand[1],r,phase*.9);
       }
     }
-    function santaSpeech(g,vp,state) {
-      const r=state.santaReaction;
-      if(vp.captionRail||vp.mode!=='alley'||!r||r.mode!==state.crudeness||vp.w<135||vp.h<80)return;
-      const bw=Math.min(vp.w-16,350),avatar=clamp(bw*.15,34,49),size=clamp(bw*.040,10.5,14);
-      const x=vp.x+(vp.w-bw)/2,tw=bw-avatar-32;
-      g.font=`800 ${size}px "Trebuchet MS", Arial, sans-serif`;
-      const lines=[''];
-      for(const word of r.text.split(' ')){
-        const i=lines.length-1,joined=(lines[i]+' '+word).trim();
-        if(g.measureText(joined).width>tw&&lines[i]&&lines.length<3)lines.push(word);
-        else lines[i]=joined;
-      }
-      const bh=Math.max(avatar+14,28+lines.length*(size+3));
-      const offset=state.comedy.skyEvent?.type==='rudolph'?Math.min(82,Math.max(48,vp.h*.22)):Math.min(42,Math.max(28,vp.h*.12));
-      const y=vp.y+offset;
-      if(y+bh>vp.y+vp.h-3)return;
-      const alpha=clamp(r.elapsed/7,0,1)*clamp((r.total-r.elapsed)/14,0,1);
-      g.save();g.globalAlpha=alpha;
-      box(g,x,y,bw,bh,'#16343be8','#e4ba7b',8,1.3);
-      const cx=x+avatar*.5+7,cy=y+bh*.5,radius=avatar*.5;
-      ell(g,cx,cy,radius+1,radius+1,'#c3a56d',null);
-      g.save();g.beginPath();g.arc(cx,cy,radius-1,0,TAU);g.clip();
-      ell(g,cx,cy,radius,radius,'#48625e');
-      santaPortrait(g,cx,cy+radius*.05,radius*.97,r.kind);g.restore();
-      const tx=x+avatar+16;
-      label(g,'SANTA  /  SHIFT BOSS',tx,y+12,Math.max(8,size*.71),'#e5bd7c','left',900,tw);
-      lines.forEach((s,i)=>label(g,s,tx,y+27+(size+3)*i,size,C.cream,'left',800,tw));
-      g.restore();
-    }
-
     // Shop-floor toys, not separate full-screen distractions; sorted by depth.
     function laneToy(g,event,vp,state) {
       if(vp.mode==='pin'&&event.z<13.1)return;
@@ -1729,51 +1706,6 @@
         g.save();g.globalAlpha=clamp(pt.life/24,0,1);
         star(g,p.x,p.y,size,pt.color,state.tick*.08+pt.x);g.restore();
       }
-      // Result plaques move only a little and remain inside their camera.
-      for(const c of state.callouts.slice(-3)) {
-        if(state.moonSequence&&!/GUTTER/.test(c.text))continue;
-        if(vp.mode==='pin'&&c.z<13.6)continue;
-        const p=projectToVP(c.x,c.y,c.z,vp);
-        const result=/STRIKE|SPARE|TURKEY|GUTTER/.test(c.text);
-        if(vp.captionRail)continue;
-        if((result || /POCKET|HEAD ON|GLANCE|SMACK/.test(c.text)) && vp.mode==='alley')continue;
-        g.save();g.globalAlpha=clamp(c.life/18,0,1);
-        const size=clamp(Math.min(vp.w,vp.h)*.047,12,23);
-        g.font=`900 ${size}px "Trebuchet MS",sans-serif`;
-        const bw=Math.min(vp.w-14,g.measureText(c.text).width+22),bh=size+14;
-        if(bw>0) {
-          const x=clamp(p.x-bw/2,vp.x+7,vp.x+vp.w-bw-7);
-          const y=result?vp.y+clamp(vp.h*.115,24,42):clamp(p.y-bh,vp.y+29,vp.y+vp.h-bh-6);
-          box(g,x,y,bw,bh,'#1a3e43',result?C.gold:'#9dbfae',6,1.4);
-          label(g,c.text,x+bw/2,y+bh/2,size,result?C.goldLight:c.color,'center',900,bw-10);
-        }
-        g.restore();
-      }
-    }
-    function speech(g,vp,state) {
-      if(vp.captionRail||vp.mode!=='pin'||state.moonSequence||!state.activeTaunt||state.callouts.some(c=>/STRIKE|SPARE|TURKEY|GUTTER/.test(c.text)))return;
-      const a=state.activeTaunt, pin=state.pins.find(p=>p.id===a.pinId);
-      if(a.crude&&state.crudeness==='tame')return;
-      if(!pin||!pin.standing||pin.cleared||pin.snatched)return;
-      if(vp.h<157)return;
-      const p=projectToVP(pin.x,1.49+(state.pinsetter.active?state.pinsetter.liftY*.32:0),pin.z,vp);
-      const size=clamp(vp.w*.029,10,13),maxW=Math.min(vp.w-22,260);
-      g.font=`800 ${size}px "Trebuchet MS", Arial, sans-serif`;
-      const words=String(a.text).split(' '),lines=[''];
-      for(const word of words) {
-        const j=lines.length-1, s=(lines[j]+' '+word).trim();
-        if(g.measureText(s).width>maxW-18&&lines[j]&&lines.length<2)lines.push(word);
-        else lines[j]=s;
-      }
-      const w=Math.min(maxW,Math.max(...lines.map(l=>g.measureText(l).width))+20);
-      const h=lines.length*(size+3)+10;
-      const x=clamp(p.x-w*.5,vp.x+8,vp.x+vp.w-w-8);
-      const y=clamp(p.y-h-9,vp.y+31,vp.y+vp.h-h-10);
-      g.save();g.globalAlpha=a.timer>0?1:clamp(a.fade/(a.fadeTotal||60),0,1);
-      box(g,x,y,w,h,C.cream,C.ink,6,1.25);
-      if(p.y>y+h+3)poly(g,[[clamp(p.x-4,x+6,x+w-12),y+h-1],[clamp(p.x+4,x+12,x+w-6),y+h-1],[clamp(p.x,x+6,x+w-6),y+h+6]],C.cream,C.ink,.9);
-      lines.forEach((s,i)=>label(g,s,x+w*.5,y+5+(size+3)*(i+.5),size,C.ink,'center',800,w-14));
-      g.restore();
     }
     function flakes(g,vp,state) {
       if(state.reducedMotion)return;
@@ -1783,100 +1715,89 @@
         ell(g,x,y,f.r*.56,f.r*.67,'#fff7ddaa');
       }
     }
-    function mobileRail(g,rail,state) {
-      const {x,y,w,h}=rail;
-      if(w<35||h<18)return;
-      g.save();g.beginPath();g.rect(x,y,w,h);g.clip();
-      box(g,x,y,w,h,shade(g,x,y,x,y+h,[[0,'#24454a'],[1,'#123139']]),null);
-      line(g,[[x,y+.75],[x+w,y+.75]],'#d8b47c',1.5);
-      line(g,[[x,y+h-.75],[x+w,y+h-.75]],'#73978a',1.5);
-      const santa=state.santaReaction?.mode===state.crudeness?state.santaReaction:null;
-      const a=state.activeTaunt,pin=a&&state.pins.find(p=>p.id===a.pinId&&p.standing&&!p.cleared&&!p.snatched);
+    function railContent(state) {
+      const candidate=state.santaReaction;
+      const santa=candidate?.mode===state.crudeness&&!candidate.delay?candidate:null;
+      const a=state.activeTaunt;
+      const pin=a&&state.pins.find(p=>p.id===a.pinId&&p.standing&&!p.cleared&&!p.snatched);
       const elf=pin&&(!a.crude||state.crudeness!=='tame')?a:null;
-      const result=[...state.callouts].reverse().find(c=>/STRIKE|SPARE|TURKEY|GUTTER|NO PINS/.test(c.text));
-      const impact=state.callouts[state.callouts.length-1];
+      // Follow spoken dialogue when there is audio. Give the elf a reading
+      // beat before Santa takes over the same space in a muted game.
+      const showSanta=santa&&(state.speaker==='santa'||!elf||
+        (state.speaker!=='elf'&&santa.elapsed>=34&&state.tick-elf.startedAt>=52));
+      const result=state.callouts.slice().reverse().find(c=>/STRIKE|SPARE|TURKEY|GUTTER|NO PINS/.test(c.text));
+      const callout=result||state.callouts[state.callouts.length-1];
+      const standing=state.pins.filter(p=>p.standing&&!p.snatched&&!p.cleared).length;
+      const gagHints={moon:'Hold that pose',misfire:'Spring misfire',heckle:'Crew reaction','lane-impact':'Lane toy hit'};
       const hint=state.gameState===states.POSITION?'Drag the lane to move Santa':
         state.gameState===states.AIM?'Set the hook · lock the aim':
         state.gameState===states.POWER?'Hit the gold power zone':
         state.gameState===states.BEAR_PICKUP?'Bear on cleanup duty':
-        state.gameState===states.MOON_HOLD?'The crew has no shame':
+        state.gameState===states.GAG_HOLD?gagHints[state.gagSequence?.kind]:
         state.gameState===states.PINSETTER?'Rack service · stand by':
         state.gameState===states.GAMEOVER?'Match complete':'Watch the pin deck';
-      const standing=state.pins.filter(p=>p.standing&&!p.snatched&&!p.cleared).length;
-      const caption=santa?santa.text:elf?elf.text:null;
-      const badge=caption?(santa?'SANTA':'ELF '+(pin.id+1)):result?'RESULT':impact?'LANE':'GUIDE';
-      const pad=6,left=Math.min(w*.35,Math.max(70,w*.205)),right=w-left-pad*2;
-      const size=clamp(h*.385,10,14),lineH=size+2;
-      box(g,x+4,y+4,left-5,h-8,'#0e2d36','#75968a',4,.8);
-      let badgeX=x+left*.5;
-      if(santa&&h>=26&&left>=64){
-        const r=Math.min((h-8)*.48,18),cx=x+r+8,cy=y+h/2;
-        ell(g,cx,cy,r,r,'#c4a778',null);
-        g.save();g.beginPath();g.arc(cx,cy,Math.max(1,r-1),0,TAU);g.clip();
-        ell(g,cx,cy,r,r,'#45645d');
-        santaPortrait(g,cx,cy+r*.05,r*.97,santa.kind);g.restore();
-        badgeX=x+(left+r*2+7)/2;
-        const badgeWidth=Math.max(10,left-2*r-13);
-        label(g,'SANTA',badgeX,y+h*(result?.35:.5),clamp(h*.28,7.5,10),C.goldLight,'center',900,badgeWidth);
-        if(result)label(g,result.text.replace(/!+/g,''),badgeX,y+h*.71,clamp(h*.25,7,10),C.cream,'center',800,badgeWidth);
-      }else{
-        const minor=caption&&result?result.text.replace(/!+/g,''):
-          !caption&&!result&&!impact?(state.gameState<=states.POWER?'STEP '+(state.gameState+1)+'/3':standing+' LEFT'):null;
-        label(g,badge,badgeX,y+h*(minor?.35:.5),clamp(h*.28,8,11),C.goldLight,'center',900,left-12);
-        if(minor)label(g,minor,badgeX,y+h*.71,clamp(h*.26,7.5,10.5),C.cream,'center',800,left-12);
-      }
-      let words=String(caption||result?.text||impact?.text||hint).split(/\s+/),lines=[''];
-      g.font=`800 ${size}px "Trebuchet MS", Arial, sans-serif`;
-      for(const word of words){
-        const i=lines.length-1,joined=(lines[i]+' '+word).trim();
-        if(h>=26&&lines.length<2&&lines[i]&&g.measureText(joined).width>right)lines.push(word);
-        else lines[i]=joined;
-      }
-      const col=caption?C.cream:result?C.goldLight:impact?impact.color||C.cream:'#b9d4c3';
-      lines.forEach((lineText,i)=>label(g,lineText,x+left+pad,
-        y+h*.5+(i-(lines.length-1)*.5)*lineH,size,col,'left',800,right));
-      g.restore();
+      const caption=showSanta?santa.text:elf?.text;
+      return {
+        santa:showSanta?santa:null,
+        badge:showSanta?'SANTA':elf?'ELF '+(pin.id+1):result?'RESULT':'LANE',
+        text:caption||callout?.text||hint,
+        color:caption?C.cream:callout?.color||'#b9d4c3',
+        status:caption&&result?result.text.replace(/!+$/,''):standing+' LEFT'
+      };
     }
 
-    function overlay(g,vp,state) {
-      if(vp.compact){
-        const result=vp.mode==='pin'?[...state.callouts].reverse().find(c=>/STRIKE|SPARE|TURKEY|GUTTER|NO PINS/.test(c.text)):null;
-        const name=result?result.text:vp.mode==='pin'?'PIN DECK':'LANE';
-        const h=18,w=result?Math.max(64,Math.min(vp.w*.47,name.length*5.5+14)):vp.mode==='pin'?64:49;
-        box(g,vp.x+5,vp.y+5,w,h,'#16353de8',result?'#dfb672':'#bfcaac',3,.8);
-        label(g,name,vp.x+5+w/2,vp.y+5+h/2,9,result?C.goldLight:C.cream,'center',800,w-8);
-        if(vp.mode==='pin'){
-          const n=state.pins.filter(p=>p.standing&&!p.snatched&&!p.cleared).length;
-          const cw=57;box(g,vp.x+vp.w-cw-5,vp.y+5,cw,h,'#16353de8','#dfc292',3,.8);
-          label(g,n+' LEFT',vp.x+vp.w-cw*.5-5,vp.y+5+h*.5,9.5,C.goldLight,'center',900,cw-7);
-        }else if(state.gameState===states.AIM||state.gameState===states.POWER){
-          const cw=72;box(g,vp.x+vp.w-cw-5,vp.y+5,cw,h,'#16353de8','#dfc292',3,.8);
-          label(g,'SHOT LINE',vp.x+vp.w-cw*.5-5,vp.y+5+h*.5,9,C.cream,'center',900,cw-8);
-        }
-        return;
+    function captionRail(g,rail,state) {
+      const {x,y,w,h}=rail;
+      if(w<90)return;
+      const {santa,badge,text,color,status}=railContent(state);
+      g.save();
+      g.beginPath();g.rect(x,y,w,h);g.clip();
+      box(g,x,y,w,h,'#17373e');
+      line(g,[[x,y+.75],[x+w,y+.75]],'#d8b47c',1.5);
+      line(g,[[x,y+h-.75],[x+w,y+h-.75]],'#73978a',1.5);
+
+      const separateStatus=w>=520;
+      const badgeWidth=Math.min(w*.37,santa?94:72);
+      const statusWidth=separateStatus?112:0;
+      const textWidth=w-badgeWidth-statusWidth-20;
+      const badgeSize=clamp(h*.29,8,11);
+      const statusSize=clamp(h*.24,7,10);
+      box(g,x+5,y+4,badgeWidth-5,h-8,'#102d36','#749187',4,.8);
+
+      let badgeX=x+(badgeWidth+5)*.5,badgeTextWidth=badgeWidth-12;
+      if(santa&&badgeWidth>=62){
+        const radius=Math.min((h-8)*.46,16),cx=x+9+radius,cy=y+h*.5;
+        ell(g,cx,cy,radius,radius,'#c4a778');
+        g.save();
+        g.beginPath();g.arc(cx,cy,radius-1,0,TAU);g.clip();
+        ell(g,cx,cy,radius,radius,'#45645d');
+        santaPortrait(g,cx,cy+radius*.05,radius*.97,santa.kind);
+        g.restore();
+        badgeTextWidth=badgeWidth-2*radius-15;
+        badgeX=x+badgeWidth-badgeTextWidth*.5-3;
       }
-      const name=vp.mode==='pin'?'PIN DECK':'APPROACH';
-      const size=vp.h<225?10:11;
-      const w=name.length*size*.62+23;
-      box(g,vp.x+8,vp.y+8,w,23,'#193940df','#c9c9a3',4,1);
-      label(g,name,vp.x+16,vp.y+19.5,size,C.cream,'left',900,w-13);
-      if(vp.mode==='pin') {
-        const standing=state.pins.filter(p=>p.standing&&!p.snatched&&!p.cleared).length;
-        const unit=clamp(vp.h*.028,4.9,8), bw=unit*7.6,bh=unit*5.7+15;
-        const x=vp.x+vp.w-bw-7,y=vp.y+7;
-        box(g,x,y,bw,bh,'#1c4145e9','#d8bb83',5,1);
-        label(g,`${standing} / 10`,x+bw/2,y+9.5,9.5,C.cream,'center',900,bw-8);
-        let i=0;
-        for(let r=0;r<4;r++)for(let c=0;c<=r;c++){
-          const pin=state.pins[i++], on=pin&&pin.standing&&!pin.cleared&&!pin.snatched;
-          ell(g,x+bw*.5+(c-r*.5)*unit*1.60,y+bh-7-r*unit*1.18,unit*.46,unit*.39,on?'#f0c376':'#577771',on?'#f6e0ac':'#84a195',.75);
-        }
-      } else if (state.gameState===states.AIM||state.gameState===states.POWER) {
-        const t=state.gameState===states.AIM?'EST. LINE':'SHOT LINE';
-        const bw=t.length*6.8+16;
-        box(g,vp.x+vp.w-bw-8,vp.y+8,bw,23,'#193940df','#bca57a',4,1);
-        label(g,t,vp.x+vp.w-bw/2-8,vp.y+19.5,10,C.cream,'center',800,bw-10);
+      label(g,badge,badgeX,y+h*(separateStatus?.5:.36),badgeSize,C.goldLight,'center',900,badgeTextWidth);
+      if(separateStatus){
+        box(g,x+w-statusWidth+4,y+4,statusWidth-9,h-8,'#102d36','#749187',4,.8);
+        label(g,status,x+w-statusWidth*.5,y+h*.5,badgeSize,C.goldLight,'center',800,statusWidth-20);
+      }else{
+        label(g,status,badgeX,y+h*.71,statusSize,C.cream,'center',800,badgeTextWidth);
       }
+
+      const size=clamp(h*.405,10,16),lineHeight=size+1;
+      g.font=`800 ${size}px "Trebuchet MS", Arial, sans-serif`;
+      const lines=[''];
+      for(const word of String(text||'').split(/\s+/)){
+        const last=lines.length-1;
+        const joined=(lines[last]+' '+word).trim();
+        if(lines.length<2&&lines[last]&&g.measureText(joined).width>textWidth)lines.push(word);
+        else lines[last]=joined;
+      }
+      lines.forEach((caption,i)=>{
+        const cy=y+h*.5+(i-(lines.length-1)*.5)*lineHeight;
+        label(g,caption,x+badgeWidth+10,cy,size,color,'left',800,textWidth);
+      });
+      g.restore();
     }
 
     function renderViewport(vp,layer,state) {
@@ -1907,7 +1828,7 @@
       if(vp.mode==='alley')bowler(ctx,vp,state);
       if(ballNear)rollingBall(ctx,vp,state);
       ctx.restore();
-      speech(ctx,vp,state);effects(ctx,vp,state);santaSpeech(ctx,vp,state);flakes(ctx,vp,state);overlay(ctx,vp,state);
+      effects(ctx,vp,state);flakes(ctx,vp,state);
       ctx.restore();
     }
     function draw(state) {
@@ -1916,7 +1837,7 @@
       ctx.clearRect(0,0,state.W,state.H);
       renderViewport(state.vpAlley,layers[0],state);
       renderViewport(state.vpPin,layers[1],state);
-      if(state.vpRail)mobileRail(ctx,state.vpRail,state);
+      if(state.vpRail)captionRail(ctx,state.vpRail,state);
       if(!state.vpRail||!state.isPortrait){
         ctx.strokeStyle='#213f43';ctx.lineWidth=state.vpRail?3:4;ctx.beginPath();
         if(state.isPortrait){ctx.moveTo(0,state.vpAlley.y);ctx.lineTo(state.W,state.vpAlley.y);}

@@ -33,20 +33,21 @@ function classes(initial='') {
 }
 function checkedCanvas(w = 1,h = 1) {
   let depth = 0,clearCalls=0;
+  const labels=[];
   const finite = (...args) => {
     for(const n of args)if(typeof n==='number')assert.ok(Number.isFinite(n),'non-finite canvas coordinate');
   };
   const g = {save(){depth++},restore(){assert.ok(depth>0,'unbalanced restore');depth--},setTransform:finite,
     translate:finite,rotate:finite,scale:finite,beginPath(){},closePath(){},fill(){},stroke(){},clip(){},
     moveTo:finite,lineTo:finite,quadraticCurveTo:finite,bezierCurveTo:finite,
-    rect:finite,roundRect:finite,fillRect:finite,clearRect(...args){finite(...args);clearCalls++;},strokeRect:finite,
+    rect:finite,roundRect:finite,fillRect:finite,clearRect(...args){finite(...args);clearCalls++;labels.length=0;},strokeRect:finite,
     ellipse(x,y,rx,ry,...rest){finite(x,y,rx,ry,...rest);assert.ok(rx>=0&&ry>=0,'negative ellipse radius')},
     arc(x,y,r,...rest){finite(x,y,r,...rest);assert.ok(r>=0,'negative arc')},
-    fillText:finite,strokeText:finite,measureText(s){return {width:String(s).length*7}},
+    fillText(s,x,y,maxWidth){finite(x,y,maxWidth);labels.push({text:String(s),x,y});},strokeText:finite,measureText(s){return {width:String(s).length*7}},
     createLinearGradient(...args){finite(...args);return{addColorStop:finite}},
     createRadialGradient(...args){finite(...args);return{addColorStop:finite}},
     drawImage(...args){finite(...args.slice(1))},
-    get depth(){return depth},get clearCalls(){return clearCalls}
+    get depth(){return depth},get clearCalls(){return clearCalls},labels
   };
   return {width:w,height:h,getContext(){return g}};
 }
@@ -126,14 +127,14 @@ function makeHarness(width,height,dpr=1,factory=checkedCanvas,initialSeed=5271,a
   globalThis.__test = {
     get:()=>({gameState,gameMode,frameIndex,rollInFrame,rolls,pins,ball,tick,santaX,aimVal,spinVal,
       powerVal,pinsBeforeRoll,holdDir,draggingLane,pinsetter,matchStats,guide:buildShotGuide(),
-      vpAlley,vpPin,vpRail,appViewport,W,H,inputBlocked:inputBlocked(),pendingScoreSave,ComedyDirector,ElfDirector,BanterDirector,SantaDirector,SponsorDirector,sessionStarted,activeTaunt,reducedMotion,moonSequence,practiceBearDemo,gameSettings}),
+      vpAlley,vpPin,vpRail,appViewport,W,H,inputBlocked:inputBlocked(),pendingScoreSave,ComedyDirector,ElfDirector,BanterDirector,SantaDirector,SponsorDirector,sessionStarted,activeTaunt,reducedMotion,gagSequence,moonSequence:gagSequence?.kind==='moon'?gagSequence:null,practiceBearDemo,gameSettings}),
     step:(n=1)=>{for(let i=0;i<n;i++){AudioSys.ctx?.testAdvance?.(1/60);update();}}, draw, resizeCanvas, AudioSys, loop:gameLoop,
     setShot:(x,aim,spin,power)=>{santaX=x;aimVal=aim;spinVal=spin;powerVal=power;},
     scoreFor:(r)=>{const saved=rolls;rolls=Array.from(r);const out={frames:calcUSBCFrames(),total:getTotalScore()};rolls=saved;return out;},
     artGeometry:renderer.testGeometry,
     resetMatch, resetRack:()=>{clearRackAnimation();createFreshPins();prepNextTurn();},
     forcePartial:()=>{pins[0].standing=false;pins[0].fallAge=28;startPinsetter(false);},
-    triggerTaunt, stepBallPath, spawnParticles, PIN_PHYSICS, CREW_TIMING, BEAR_TIMING, BANTER_TIMING, BANTER_LEVELS, SANTA_TIMING, contactFraction, resolveBallContacts, advanceFallenPin
+    triggerTaunt, stepBallPath, spawnParticles, PIN_PHYSICS, CREW_TIMING, BEAR_TIMING, BANTER_TIMING, BANTER_LEVELS, SANTA_TIMING, MISFIRE_TIMING, LANE_REACTION_TICKS, contactFraction, resolveBallContacts, advanceFallenPin
   };
   if (document.readyState === 'complete') initGame();`);
   assert.notEqual(boot,source,'test hook insertion failed');
@@ -219,7 +220,7 @@ function testLogic(){
   assert.equal(t.get().rolls.length,0);
   for(const gag of ['reindeer','frog']){h.sandbox(gag);t.step(6);h.draw();}
   h.sandbox('moon');t.step(24);h.draw();finish(h,true);
-  h.sandbox('fart');t.step(6);h.draw();
+  h.sandbox('fart');t.step(6);h.draw();finish(h,true);
   t.forcePartial();t.step(60);h.draw();assert.ok(t.get().pinsetter.active);
   h.sandbox('rack');assert.equal(t.get().pinsetter.active,false);
   assert.equal(t.get().pinsetter.liftY,0);assert.equal(standing(t),10);
@@ -335,7 +336,7 @@ function testMoonTiming() {
   const h=makeHarness(960,500),t=h.t;
   h.click('btnSplashPlay');
   shot(h,1.35,1,1,.9);finish(h);
-  assert.equal(t.get().moonSequence,null,'a single gutter must not pause the rack');
+  assert.equal(t.get().moonSequence,null,'a single gutter must not set up the moon pose');
   shot(h,1.35,1,1,.9);
   let wait=0;
   while(t.get().gameState!==8&&wait++<480)t.step();

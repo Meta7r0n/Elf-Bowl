@@ -82,7 +82,10 @@ function cameraTest(){
       }
       const old=G.layout(q.w,q.h,LANE,'desktop'),before=G.projectToVP(0,0,17,old.pin),after=G.projectToVP(0,0,17,s.vpPin);
       if(!q.shallow)assert.ok(after.s>=before.s*1.12,q.name+' larger rack at same stage size');
-    }else assert.equal(s.vpRail,null);
+    }else{
+      assert.ok(s.vpRail,'wide screens reserve caption space too');
+      assert.equal(s.vpRail.y,s.vpPin.h);
+    }
     assert.ok(h.canvas.width<=s.W*2&&h.canvas.height<=s.H*2,q.name+' bounded device backing store');
     h.click('btnSplashPlay');h.draw();h.click('actionBtn');h.draw();h.click('actionBtn');h.draw();
     console.log(`PASS: ${q.name} (${q.w}×${q.h}) · ${q.mode} · head elf scale ${G.projectToVP(0,0,17,s.vpPin).s.toFixed(1)}px/world unit`);
@@ -160,6 +163,33 @@ function practiceSheetTest(){
   console.log('PASS: all thirteen mobile toy tiles, shared desktop behavior, correct disabled states, queue/reset and no-score bear/moon');
 }
 
+function captionRailTest(){
+  for(const [w,h,vw,vh] of [[390,570,390,750],[556,312,844,390],[1120,525,1366,768]]){
+    const sim=hmake(w,h,vw,vh),t=sim.t;
+    sim.click('btnSplashSandbox');sim.sandbox('sponsor');
+    t.get().BanterDirector.wait=500;
+    t.step(270);
+    const flyby=t.get().ComedyDirector.skyEvent;
+    assert.equal(flyby.type,'rudolph');
+    t.triggerTaunt('My shift is over!',0,true,{speak:false,sound:false});
+    sim.sandbox('santa');
+    sim.draw();
+    const labels=sim.canvas.getContext('2d').labels;
+    const {vpRail,vpAlley}=t.get();
+    const isRail=label=>label.y>=vpRail.y&&label.y<=vpRail.y+vpRail.h;
+    const elf=labels.find(label=>label.text==='My shift is over!');
+    const banner=labels.find(label=>label.text===flyby.banner);
+    assert.ok(elf&&isRail(elf),'elf caption must be outside both cameras');
+    assert.ok(banner&&banner.y>=vpAlley.y&&banner.y<=vpAlley.y+vpAlley.h);
+    assert.ok(!labels.some(label=>label.text==='SANTA'),'give the elf the first beat');
+    t.step(56);sim.draw();
+    const santa=labels.find(label=>label.text==='SANTA');
+    assert.ok(santa&&isRail(santa),'Santa answers in the same reserved strip');
+    assert.ok(!labels.some(label=>label.text==='My shift is over!'),'one dialogue at a time');
+  }
+  console.log('PASS: a single portrait, landscape and desktop caption strip, including Santa replies during a visible flyby');
+}
+
 function dynamicViewportAndFrameTest(){
   const vv={width:390,height:750,offsetTop:0,scale:1,addEventListener(){}};
   const h=makeHarness(390,570,3,checkedCanvas,5271,{window:{innerWidth:390,innerHeight:844,visualViewport:vv}});
@@ -193,4 +223,4 @@ function dynamicViewportAndFrameTest(){
   console.log('PASS: visual-viewport shifts and zoom, no duplicate 120Hz draws, identical live roll/scoring through portrait→landscape→portrait');
 }
 
-profileTest();cameraTest();touchAndResizeTest();practiceSheetTest();dynamicViewportAndFrameTest();
+profileTest();cameraTest();touchAndResizeTest();practiceSheetTest();captionRailTest();dynamicViewportAndFrameTest();
