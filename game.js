@@ -1419,16 +1419,25 @@
     updateMeterUI();
   }
 
+  function practiceMisfireBlocker(){
+    if(gameSettings.crudeness==='tame')return 'Use Mischief or Wild';
+    if(gameState>STATE.POWER)return 'Return to the lane to finish';
+    const standing=pins.filter(pin=>pin.standing&&!pin.cleared&&!pin.snatched);
+    return standing.length<3?'Reset rack to preview':'';
+  }
   function practiceGagDisabled(g){
+    if(g==='fart')return Boolean(practiceMisfireBlocker());
     if(gameState>STATE.POWER&&g!=='rack')return true;
-    if(['bird','double-bird','belch','fart'].includes(g)&&gameSettings.crudeness==='tame')return true;
+    if(['bird','double-bird','belch'].includes(g)&&gameSettings.crudeness==='tame')return true;
     if(g==='shuffle'||g==='dodge')return !ElfDirector.firstBall()||ElfDirector.used||
       (g==='shuffle'&&ElfDirector.forceDodge);
     return false;
   }
   function syncPracticeControls(){
+    const misfireBlocker=practiceMisfireBlocker();
     for(const b of [...desktopGags(),...sheetGags()]){
       b.disabled=practiceGagDisabled(b.dataset.gag);
+      if(b.dataset.gag==='fart')b.title=misfireBlocker;
       if(b.dataset.gag==='dodge'){
         const label=ElfDirector.forceDodge?'Dodge queued':'Dodge next';
         if(b.classList.contains('practice-tile'))document.getElementById('practiceDodgeLabel').textContent=label;
@@ -1436,6 +1445,7 @@
         b.setAttribute('aria-pressed',String(ElfDirector.forceDodge));
       }
     }
+    document.getElementById('fartTileDetail').textContent=misfireBlocker||'One fart, two barfs';
     document.getElementById('rackTileDetail').textContent=(gagSequence||ComedyDirector.bearEvent||practiceBearDemo)?'Queue after the gag':'Fresh ten elves';
   }
 

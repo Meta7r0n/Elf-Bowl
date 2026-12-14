@@ -137,9 +137,18 @@ function practiceSheetTest(){
   const h=hmake(390,570,390,750),t=h.t,n=h.nodes;h.click('btnSplashSandbox');
   assert.ok(n.get('btnScorecard').disabled);assert.ok(!n.get('btnPracticeTools').disabled);
   assert.equal(h.practiceTiles().length,13);
+  const misfireTile=h.practiceTiles()[1];assert.equal(misfireTile.dataset.gag,'fart');
   const tick=t.get().tick;
   h.click('btnPracticeTools');assert.ok(n.get('practiceModal').classList.contains('open'));
   t.step(50);assert.equal(t.get().tick,tick);
+  assert.equal(n.get('fartTileDetail').textContent,'One fart, two barfs');
+  h.practiceTile('fart');assert.ok(!n.get('practiceModal').classList.contains('open'));
+  const misfire=t.get().gagSequence;assert.equal(misfire.kind,'misfire');
+  t.step(misfire.starts[2]);
+  assert.deepEqual(Array.from(misfire.crew,p=>p.gag),['fart','barf','barf']);
+  t.step(misfire.total-misfire.elapsed);
+  assert.equal(t.get().gagSequence,null);assert.equal(standing(t),10);assert.equal(t.get().rolls.length,0);
+  h.click('btnPracticeTools');
   h.practiceTile('santa');assert.ok(!n.get('practiceModal').classList.contains('open'));
   assert.ok(t.get().SantaDirector.reaction?.demo);
   h.click('btnPracticeTools');h.practiceTile('sponsor');assert.equal(t.get().ComedyDirector.skyEvent.type,'rudolph');
@@ -153,14 +162,19 @@ function practiceSheetTest(){
   t.step(remaining-1);assert.equal(t.get().gameState,8);t.step(1);assert.equal(t.get().gameState,0);
   h.click('btnPracticeTools');h.practiceTile('bear');assert.equal(standing(t),0);
   finish(h);assert.equal(standing(t),10);assert.equal(t.get().rolls.length,0);
+  shot(h,0,0,0,.6);finish(h);assert.equal(standing(t),2);
+  h.click('btnPracticeTools');assert.ok(misfireTile.disabled);
+  assert.equal(n.get('fartTileDetail').textContent,'Reset rack to preview');
+  h.practiceTile('rack');assert.equal(standing(t),10);assert.ok(!misfireTile.disabled);
   h.click('menuBtn');h.click('btnPauseSettings');h.option('crudenessGroup','tame');
   h.click('closeSettingsBtn');h.click('btnResume');h.click('btnPracticeTools');
   for(const gag of ['bird','double-bird','belch','fart'])assert.ok(h.practiceTiles().find(b=>b.dataset.gag===gag).disabled);
+  assert.equal(n.get('fartTileDetail').textContent,'Use Mischief or Wild');
   h.practiceTile('bird');assert.ok(n.get('practiceModal').classList.contains('open'));
   h.click('closePracticeBtn');assert.equal(h.document.activeElement,n.get('btnPracticeTools'));
   h.click('menuBtn');h.click('btnMainMenu');h.click('btnSplashPlay');
   assert.equal(n.get('btnPracticeTools').disabled,true);assert.equal(n.get('btnScorecard').disabled,false);
-  console.log('PASS: all thirteen mobile toy tiles, shared desktop behavior, correct disabled states, queue/reset and no-score bear/moon');
+  console.log('PASS: Toy Box previews, full fart-and-barf chain, sparse rack and Gentle guidance, queue/reset and no-score bear/moon');
 }
 
 function captionRailTest(){

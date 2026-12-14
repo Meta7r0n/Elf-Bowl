@@ -33,6 +33,7 @@
       <div id="scoreStrip" class="score-strip" aria-label="Ten frame scorecard"></div>
       <div id="sandboxBar" aria-label="Practice toy box">
         <button class="sb-btn sb-reset" data-gag="rack" type="button">↻ Rack</button>
+        <button class="sb-btn sb-special" data-gag="fart" type="button">Fart &amp; barf</button>
         <button class="sb-btn sb-special" data-gag="santa" type="button">Santa reacts</button>
         <button class="sb-btn sb-special" data-gag="sponsor" type="button">Sponsor flyby</button>
         <button class="sb-btn" data-gag="bear" type="button">Bear demo</button>
@@ -44,7 +45,6 @@
         <button class="sb-btn" data-gag="bird" type="button">Bird</button>
         <button class="sb-btn" data-gag="double-bird" type="button">Double bird</button>
         <button class="sb-btn" data-gag="belch" type="button">Burp</button>
-        <button class="sb-btn" data-gag="fart" type="button">Misfire</button>
       </div>
 
     </header>
@@ -118,6 +118,7 @@
       <p class="practice-note">Choose a trick to return to the lane and see it in action. Nothing here changes your match score.</p>
       <div id="practiceGrid" class="practice-grid">
         <button class="practice-tile" data-gag="rack" type="button"><span aria-hidden="true">↻</span><strong>Reset rack</strong><small id="rackTileDetail">Fresh ten elves</small></button>
+        <button class="practice-tile" data-gag="fart" type="button"><span aria-hidden="true">~</span><strong>Fart &amp; barf</strong><small id="fartTileDetail">One fart, two barfs</small></button>
         <button class="practice-tile" data-gag="santa" type="button"><span aria-hidden="true">★</span><strong>Santa reacts</strong><small>Boss's turn</small></button>
         <button class="practice-tile" data-gag="sponsor" type="button"><span aria-hidden="true">✉</span><strong>Sponsor flyby</strong><small>Rudolph's ad</small></button>
         <button class="practice-tile" data-gag="bear" type="button"><span aria-hidden="true">◆</span><strong>Bear demo</strong><small>Cleanup crew</small></button>
@@ -127,7 +128,6 @@
         <button class="practice-tile" data-gag="bird" type="button"><span aria-hidden="true">!</span><strong>Bird</strong><small>One rude gesture</small></button>
         <button class="practice-tile" data-gag="double-bird" type="button"><span aria-hidden="true">!!</span><strong>Double bird</strong><small>Twice the trouble</small></button>
         <button class="practice-tile" data-gag="belch" type="button"><span aria-hidden="true">≈</span><strong>Burp</strong><small>Bad manners</small></button>
-        <button class="practice-tile" data-gag="fart" type="button"><span aria-hidden="true">~</span><strong>Misfire</strong><small>Spring malfunction</small></button>
         <button class="practice-tile" data-gag="reindeer" type="button"><span aria-hidden="true">◇</span><strong>Deer toy</strong><small>Lane distraction</small></button>
         <button class="practice-tile" data-gag="frog" type="button"><span aria-hidden="true">◉</span><strong>Spring toy</strong><small>Hopping trouble</small></button>
       </div>
@@ -182,7 +182,7 @@
         <ul>
           <li><b>Deer toy:</b> A gutter roll can bump the little wooden deer.</li>
           <li><b>Spring toy:</b> Time your roll to make the hopping wind-up toy compress and rebound.</li>
-          <li><b>Bad manners</b> — Surviving elves can flip single or double birds, belch, blow raspberries and heckle Santa. Leave three standing to set off the fart-and-barf chain. Rack service waits for the reaction. Wild turns up the language and frequency, while Gentle keeps it civil.</li>
+          <li><b>Bad manners</b> — Surviving elves can flip single or double birds, belch, blow raspberries and heckle Santa. Leave three standing or choose <b>Fart &amp; barf</b> in the Practice toy box to see the chain reaction. Rack service waits for the reaction. Wild turns up the language and frequency, while Gentle keeps it civil.</li>
           <li><b>Mooning:</b> Back-to-back gutters trigger the crew’s cheeky rear-facing prank. They hold it for a beat before rack service. Gentle mode keeps the prank covered.</li>
           <li><b>Unsteady crew:</b> Occasionally an elf staggers while you line up, or dodges an approaching first ball. The footsteps are real movement; spare attempts stay planted.</li>
           <li><b>Santa &amp; sponsors:</b> Santa occasionally answers the crew or celebrates a roll. Fake lodge sponsors appear on billboards and Rudolph’s banners; try Santa reacts or Sponsor flyby in Practice.</li>
@@ -356,6 +356,6 @@
   <script src="assets/audio/radio.js?v=audio01" defer></script>
   <script src="audio.js?v=audio01" defer></script>
   <script src="graphics.js?v=gags01" defer></script>
-  <script src="game.js?v=gags01" defer></script>
+  <script src="game.js?v=gags01-toybox" defer></script>
 </body>
 </html>
